@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-"""Pre-render the WinRE-look boot menu of TopazOtgDxe (WinRe.c) into 8-bit grey BMPs.
+"""Pre-render the WinRE-look boot menu of CreekOtgDxe (WinRe.c) into 8-bit grey BMPs.
 
 UEFI has no font engine, so every text line is rendered here with PIL and stored as a
-RAW section of one FREEFORM file (build_topaz_uefi.sh). The grey value of a pixel is its
+RAW section of one FREEFORM file (build_creek_uefi.sh). The grey value of a pixel is its
 coverage: WinRe.c blends white over the tile colour with it, so one bitmap serves both the
 normal and the highlighted tile.
 

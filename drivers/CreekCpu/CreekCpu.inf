@@ -1,0 +1,57 @@
+;
+; CreekCpu.inf - CPU frequency (cpufreq-hw) of Redmi Note 12 4G (creek/tapas, SM6225)
+; Root-enumerated KMDF driver: logs and sets the CPU frequency level of both clusters.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+CatalogFile = CreekCpu.cat
+DriverVer   = ; set by stampinf
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+CreekCpu.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NT$ARCH$.10.0...16299
+
+[Standard.NT$ARCH$.10.0...16299]
+%DeviceDesc% = CreekCpu_Device, Root\CreekCpu
+
+[CreekCpu_Device.NT]
+CopyFiles = CreekCpu_CopyFiles
+
+[CreekCpu_CopyFiles]
+CreekCpu.sys
+
+[CreekCpu_Device.NT.Services]
+AddService = CreekCpu, 0x00000002, CreekCpu_Service
+
+[CreekCpu_Service]
+DisplayName   = %ServiceName%
+ServiceType   = 1               ; SERVICE_KERNEL_DRIVER
+StartType     = 3               ; SERVICE_DEMAND_START
+ErrorControl  = 1               ; SERVICE_ERROR_NORMAL
+ServiceBinary = %13%\CreekCpu.sys
+
+[CreekCpu_Device.NT.Wdf]
+KmdfService = CreekCpu, CreekCpu_WdfSection
+
+[CreekCpu_WdfSection]
+KmdfLibraryVersion = $KMDFVERSION$
+
+[Strings]
+ProviderName     = "creek-woa"
+ManufacturerName = "creek-woa"
+DiskName         = "CreekCpu Installation Disk"
+DeviceDesc       = "CPU Frequency Control (Redmi Note 12 4G)"
+ServiceName      = "CreekCpu"

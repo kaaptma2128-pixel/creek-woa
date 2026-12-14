@@ -3,7 +3,7 @@
 The phone dual-boots by A/B slot: **slot A = Android, slot B = Mu-Silicium UEFI -> Windows**.
 Any Android ROM can go to slot A as long as the rules below are kept.
 
-## Storage layout (UFS LUN sda, 4 KiB sectors, from `~/work/topaz/gpt_backup_20261001`)
+## Storage layout (UFS LUN sda, 4 KiB sectors, from `~/work/creek/gpt_backup_20261001`)
 
 | Partition | Size | Owner |
 |---|---|---|
@@ -39,11 +39,11 @@ Any Android ROM can go to slot A as long as the rules below are kept.
 
 ## Recovery references
 
-- Slot A backups (sha256-verified 2026-10-01): `~/work/topaz/backup_20261001/`
+- Slot A backups (sha256-verified 2026-10-01): `~/work/creek/backup_20261001/`
   (`boot_a`, `init_boot_a`, `vendor_boot_a`, `dtbo_a`, `vbmeta_a`, `recovery_a`).
-- UEFI for `boot_b`: `Mu-topaz-v10-RELEASE.img` (see `docs/` UEFI notes), rollback image `~/work/topaz-poweroff.img`.
-- GPT backups: `~/work/topaz/gpt_backup_20261001/`, last-resort restore that worked:
-  `fastboot flash partition:4 ~/work/topaz/gpt_both4_20260930.bin` (only if the GPT is really broken).
+- UEFI for `boot_b`: `Mu-creek-v10-RELEASE.img` (see `docs/` UEFI notes), rollback image `~/work/creek-poweroff.img`.
+- GPT backups: `~/work/creek/gpt_backup_20261001/`, last-resort restore that worked:
+  `fastboot flash partition:4 ~/work/creek/gpt_both4_20260930.bin` (only if the GPT is really broken).
 - Current state (2026-10-04): `init_boot_a` holds a Magisk-patched copy (used for stock audio dumps);
   flashing your ROM's `init_boot_a` replaces it.
 

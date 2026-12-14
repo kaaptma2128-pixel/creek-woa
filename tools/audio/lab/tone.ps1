@@ -3,7 +3,7 @@
 # Needs smmu_audio.ps1 first (audio DMA stream 0x1C1). Addresses to the ADSP carry the SID offset
 # 0x1C1 & 0xF = 1 in the upper word (msm-audio-ion smmu_sid_bits).
 param([int]$Hz = 1000, [double]$Amp = 0.3)
-. C:\topaz\stage\lab.ps1
+. C:\creek\stage\lab.ps1
 $T = $global:TA
 $SG = 0x4001; $CONT = 0x4101; $DMA = 0x7001; $PULL = 0x7002
 function Apm([long]$op, [long[]]$dw) { $a = @('apm', '1', '1', ('0x{0:x}' -f $op)) + ($dw | % { '0x{0:x}' -f ($_ -band 0xFFFFFFFFL) }); & $T @a }

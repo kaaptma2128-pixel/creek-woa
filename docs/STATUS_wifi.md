@@ -1,4 +1,4 @@
-# Состояние порта Wi-Fi (topaz / Redmi Note 12 4G, SM6225) — 2026-10-01
+# Состояние порта Wi-Fi (creek / Redmi Note 12 4G, SM6225) — 2026-10-01
 
 Один документ со всем, что сделано, что работает и что осталось по Wi-Fi под Windows 11 ARM64.
 Связанные файлы: `docs/RESEARCH_wifi.md` (факты и протоколы), `docs/HANDOFF_wifi_windows.md`
@@ -14,9 +14,9 @@ Windows-драйвер не за что зацепить. Открытого Win
 
 ## 2. Что работает (проверено на телефоне)
 
-Драйвер `drivers/TopazModem` (root-enumerated KMDF, один системный поток, опрос). Загружается на
-холодном модеме, только если есть `C:\topaz\modem.arm` (создаёт `install.cmd`, драйвер удаляет при
-старте — защита от цикла BSOD). Лог `C:\TopazModem.log`.
+Драйвер `drivers/CreekModem` (root-enumerated KMDF, один системный поток, опрос). Загружается на
+холодном модеме, только если есть `C:\creek\modem.arm` (создаёт `install.cmd`, драйвер удаляет при
+старте — защита от цикла BSOD). Лог `C:\CreekModem.log`.
 
 | Этап | Версия | Результат (лог) |
 |---|---|---|
@@ -54,7 +54,7 @@ Windows-драйвер не за что зацепить. Открытого Win
 ## 3. P4 (путь данных CE → HTC → WMI) — В РАБОТЕ, дерево сейчас НЕ СОБИРАЕТСЯ
 
 Все предпосылки готовы (п.2). Начата реализация версии **v0.8**. На диске (не закоммичено):
-изменены `Modem.h`, `Glink.c`, `Wlfw.c`, `driver.c`, `TopazModem.vcxproj`; добавлены untracked
+изменены `Modem.h`, `Glink.c`, `Wlfw.c`, `driver.c`, `CreekModem.vcxproj`; добавлены untracked
 `ce.c`, `htc.c`.
 
 **Выбранный API** (его ждут Modem.h, Glink.c, Wlfw.c, htc.c — это канон):
@@ -66,7 +66,7 @@ Windows-драйвер не за что зацепить. Открытого Win
 - `htc.c` готов и согласован с этим API (HTC-заголовок, connect сервисов, OnReady/OnConnectResp, hexdump).
 
 ### ⚠️ Что сломано и как чинить
-`drivers/TopazModem/ce.c` **внутренне несогласован и не компилируется** — в нём ДВА черновика:
+`drivers/CreekModem/ce.c` **внутренне несогласован и не компилируется** — в нём ДВА черновика:
 - строки ~54–252: `CeInit/CeInitSrc/CeInitDst/CeRxPost/CeAllocRri/CeRecv` + `CeSend(Ce, Pa, Nbytes, Id)`
   — **полные рабочие хелперы колец**, но под другой верхний API;
 - строки ~254–381: `CeStart/CePoll/CeSummary` + второй `CeSend(Ce, Data, Len, Id)` — **канонический API**,
@@ -93,11 +93,11 @@ mRxPool`) и переписать нижнюю так, чтобы:
 не закоммичено и не запушено, телефон/флешка не тронуты. Правит код дальше ОДИН исполнитель.
 
 ## 4. Сборка / деплой / тест
-- CI: push в `display` → GitHub Actions (`.github/workflows/build.yml`, TopazModem уже внесён).
-  `gh run watch <id>`, затем `gh run download <id> -n TopazModem-arm64`.
-- Деплой: артефакт + прошивка на exFAT-флешку `/Volumes/Образы/topaz-woa/TopazModem/`,
+- CI: push в `display` → GitHub Actions (`.github/workflows/build.yml`, CreekModem уже внесён).
+  `gh run watch <id>`, затем `gh run download <id> -n CreekModem-arm64`.
+- Деплой: артефакт + прошивка на exFAT-флешку `/Volumes/Образы/creek-woa/CreekModem/`,
   `tools/deploy/install-modem.cmd` как `install.cmd` (дерево прошивки на s8build `~/work/wifi/winfw/fw`).
-  Пользователь на телефоне: `install.cmd`, затем `copy-log.cmd`, приносит `C:\TopazModem.log`.
+  Пользователь на телефоне: `install.cmd`, затем `copy-log.cmd`, приносит `C:\CreekModem.log`.
 - Поднимать `TOPAZ_MODEM_VERSION` в `driver.c` каждую сборку; каждый лог сохранять в `docs/logs/`.
 - Один исполнитель на телефон за раз. Разделы/GPT/boot не трогать — это ведущий агент.
 
@@ -109,7 +109,7 @@ mRxPool`) и переписать нижнюю так, чтобы:
    значок Wi-Fi в Windows.
 
 ## 6. Не по Wi-Fi, но рядом (на будущее)
-**Акселерометр / авто-поворот.** В Windows реально через SensorsCx. На topaz датчик не на I2C, а за
+**Акселерометр / авто-поворот.** В Windows реально через SensorsCx. На creek датчик не на I2C, а за
 **ADSP** (`remoteproc-adsp@ab00000`, `qcom,khaje-adsp-pas`), доступ по QMI через SSC
 (`qcom,fastrpc-adsp-sensors-pdr`). То есть нужен тот же приём, что для Wi-Fi: загрузить ADSP через PAS
 (переиспользуется `ModemPas.c` с другим ID и прошивкой `adsp.mdt`), поднять сенсорную службу SSC по QMI,

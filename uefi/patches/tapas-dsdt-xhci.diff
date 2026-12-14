@@ -13,7 +13,7 @@
 -            Name (_UID, Zero)  // _UID: Unique ID
 -            Name (_CCA, Zero)  // _CCA: Cache Coherency Attribute
 -            Name (_CRS, ResourceTemplate ()  // _CRS: Current Resource Settings
-+            Name (_HID, "PNP0D10")  // generic XHCI; DWC3 left in host mode by UEFI (topaz-woa)
++            Name (_HID, "PNP0D10")  // generic XHCI; DWC3 left in host mode by UEFI (creek-woa)
 +            Name (_CID, "PNP0D10")
 +            Name (_UID, Zero)
 +            Name (_CCA, Zero)

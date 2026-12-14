@@ -1,6 +1,6 @@
-# P5: connect (association, keys, data path) in TopazWifi — reference + plan
+# P5: connect (association, keys, data path) in CreekWifi — reference + plan
 
-State (2026-10-01): TopazWifi v0.2 shows the real networks in Windows (WiFiCx stage A). Connecting is
+State (2026-10-01): CreekWifi v0.2 shows the real networks in Windows (WiFiCx stage A). Connecting is
 next. Everything below is from Linux ath10k (wmi-tlv.c/h, wmi.h, mac.c, htt*.c; sparse clone on s8build
 `~/work/wifi/linux`) and the WDK wificx sample / WDI TLV model (`WiFiCxModel.xml`, `TlvGenerated_.hpp`).
 

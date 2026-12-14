@@ -1,4 +1,4 @@
-. C:\topaz\stage\lab.ps1
+. C:\creek\stage\lab.ps1
 $m = 0x0a610000
 Set-Reg ($m + 0x208) 0xFFFFFFFF
 # read 1 byte (data field = len-1 = 0), dev 0, cmd id 1, reg 0x50 (SCP_DevId_0)

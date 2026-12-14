@@ -1,6 +1,6 @@
 # RX macro registers as in the stock dump while playing (docs/logs/p9_stock/bolero_regs_playing.txt).
 # Clock regs (0x100-0x108) are set by bringup.ps1; path CTL regs last (RX2 = AUX path: 0x04 then 0x24 = unmute).
-. C:\topaz\stage\lab.ps1
+. C:\creek\stage\lab.ps1
 $rx = 0x0a600000
 Set-Reg ($rx + 0x070) 0x11
 Set-Reg ($rx + 0x074) 0x20

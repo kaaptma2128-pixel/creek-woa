@@ -1,5 +1,5 @@
-# DWM composition benchmark for the topaz GPU work: a window that moves every 15 ms for $Seconds seconds
-# (run in the interactive session, e.g. via a scheduled task with /IT). FPS comes from C:\TopazGpuW.log.
+# DWM composition benchmark for the creek GPU work: a window that moves every 15 ms for $Seconds seconds
+# (run in the interactive session, e.g. via a scheduled task with /IT). FPS comes from C:\CreekGpuW.log.
 param([int]$Seconds = 15, [switch]$Borderless, [switch]$Big)
 Add-Type -AssemblyName System.Windows.Forms
 $f = New-Object Windows.Forms.Form

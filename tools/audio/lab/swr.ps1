@@ -1,6 +1,6 @@
 # SoundWire register access through a master's command FIFO (v1.6 layout: WR 0x300, RD 0x304,
 # STATUS 0x30C, RD_FIFO 0x318; downstream SWR_REG_VAL_PACK = reg | id<<16 | dev<<20 | data<<24)
-. C:\topaz\stage\lab.ps1
+. C:\creek\stage\lab.ps1
 $global:SwrId = 0
 function Swr-Next { $global:SwrId = ($global:SwrId % 14) + 1; $global:SwrId + 0 }
 function Swr-Rd([long]$m, [int]$dev, [int]$reg) {

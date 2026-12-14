@@ -63,11 +63,11 @@ jobs:
           endian = 'little'
           "@ | Set-Content cross-arm64.txt
           meson setup build mesa --cross-file cross-arm64.txt --buildtype=release -Ddebug=true `
-            -Dgallium-drivers=freedreno -Dgallium-d3d10umd=true -Dgallium-d3d10-dll-name=topazgpu_d3d10 `
+            -Dgallium-drivers=freedreno -Dgallium-d3d10umd=true -Dgallium-d3d10-dll-name=creekgpu_d3d10 `
             -Dvulkan-drivers= -Dplatforms=windows -Db_vscrt=mt -Dzlib:default_library=static -Dllvm=disabled -Dzstd=disabled -Dshader-cache=disabled `
             -Dshared-glapi=enabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false -Dbuild-tests=false 2>&1 | Tee-Object configure.log
           if ($LASTEXITCODE) { throw "meson setup failed" }
-          ninja -C build -k 0 src/gallium/targets/d3d10umd/topazgpu_d3d10.dll 2>&1 | Tee-Object build.log
+          ninja -C build -k 0 src/gallium/targets/d3d10umd/creekgpu_d3d10.dll 2>&1 | Tee-Object build.log
           if ($LASTEXITCODE) { throw "ninja failed" }
 
       - if: always()
@@ -81,7 +81,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: topazgpu-umd-arm64
+          name: creekgpu-umd-arm64
           path: |
             build/src/gallium/targets/d3d10umd/*.dll
             build/src/gallium/targets/d3d10umd/*.pdb

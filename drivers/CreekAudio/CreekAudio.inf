@@ -1,0 +1,64 @@
+;
+; CreekAudio.inf - ADSP (LPASS) bring-up for sound on Redmi Note 12 4G (creek/tapas, SM6225)
+; Root-enumerated KMDF driver: TrustZone PAS boot, SMP2P, GLINK/QRTR, pd-mapper, GPR.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+CatalogFile = CreekAudio.cat
+DriverVer   = ; set by stampinf
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+CreekAudio.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NT$ARCH$.10.0...16299
+
+[Standard.NT$ARCH$.10.0...16299]
+%DeviceDesc% = CreekAudio_Device, Root\CreekAudio
+
+[CreekAudio_Device.NT]
+CopyFiles = CreekAudio_CopyFiles
+
+[CreekAudio_CopyFiles]
+CreekAudio.sys
+
+; admin + SYSTEM only: the lab interface (\\.\CreekAudio) pokes hardware
+[CreekAudio_Device.NT.HW]
+AddReg = CreekAudio_Security
+
+[CreekAudio_Security]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[CreekAudio_Device.NT.Services]
+AddService = CreekAudio, 0x00000002, CreekAudio_Service
+
+[CreekAudio_Service]
+DisplayName   = %ServiceName%
+ServiceType   = 1               ; SERVICE_KERNEL_DRIVER
+StartType     = 3               ; SERVICE_DEMAND_START
+ErrorControl  = 1               ; SERVICE_ERROR_NORMAL
+ServiceBinary = %13%\CreekAudio.sys
+
+[CreekAudio_Device.NT.Wdf]
+KmdfService = CreekAudio, CreekAudio_WdfSection
+
+[CreekAudio_WdfSection]
+KmdfLibraryVersion = $KMDFVERSION$
+
+[Strings]
+ProviderName     = "creek-woa"
+ManufacturerName = "creek-woa"
+DiskName         = "CreekAudio Installation Disk"
+DeviceDesc       = "Audio DSP (Redmi Note 12 4G)"
+ServiceName      = "CreekAudio"

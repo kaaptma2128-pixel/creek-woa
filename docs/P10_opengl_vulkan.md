@@ -6,7 +6,7 @@ Lucid Blocks (Godot) says the driver "does not support the required Vulkan versi
 `--rendering-driver opengl3`.
 
 Our GPU stack exposes only the **D3D10/11 user-mode driver** (Mesa d3d10umd + freedreno over
-TopazGpuW, `docs/P8_gpu.md`). There is no OpenGL ICD and no Vulkan ICD registered for the adapter, so
+CreekGpuW, `docs/P8_gpu.md`). There is no OpenGL ICD and no Vulkan ICD registered for the adapter, so
 OpenGL falls back to Windows' GDI OpenGL 1.1 and Vulkan has no device.
 
 ## Options (cheapest first)
@@ -23,7 +23,7 @@ OpenGL falls back to Windows' GDI OpenGL 1.1 and Vulkan has no device.
 - Steps:
   1. build the WGL target for freedreno with the same winsys (`fd_wddm.c`) in `mesa.yml`;
   2. present path: stw needs a way to put the back buffer on screen - start with the GDI copy path
-     (stw_winsys "present" via BitBlt), later a D3DKMT present / flip through TopazGpuW;
+     (stw_winsys "present" via BitBlt), later a D3DKMT present / flip through CreekGpuW;
   3. register the ICD for the adapter (`OpenGLDriverName` / `OpenGLVersion` / `OpenGLFlags` under the
      adapter's registry key, ARM64 + ARM64EC/x64 builds if x64 games should load it);
   4. test with a GL info tool, then the games (`--rendering-driver opengl3` for Godot).

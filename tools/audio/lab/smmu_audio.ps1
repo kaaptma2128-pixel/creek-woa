@@ -1,8 +1,8 @@
 # P9: identity context bank for the audio DMA stream (DT msm-audio-ion iommus = apps_smmu 0x1C1), same
-# scheme as TopazModem wlanprobe.c SmmuIdentity: free SMR + free CB >= 4, CB cloned from UEFI's
+# scheme as CreekModem wlanprobe.c SmmuIdentity: free SMR + free CB >= 4, CB cloned from UEFI's
 # pass-through config (SCTLR M=0), S2CR type 0 -> CB, SMR valid last. Idempotent.
 param([int]$Sid = 0x1C1, [int]$Mask = 0)
-. C:\topaz\stage\lab.ps1
+. C:\creek\stage\lab.ps1
 function Vals([long]$a, [int]$n) {
   $o = @(); foreach ($l in (Get-Reg $a $n)) { $t = ($l -split ':')[1].Trim() -split '\s+'; foreach ($x in $t) { if ($x) { $o += [Convert]::ToInt64($x, 16) } } }; $o
 }

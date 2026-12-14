@@ -1,5 +1,5 @@
 # Enables OpenSSH Server on the phone so the build host can install drivers, read logs and reboot
-# without the flash-drive loop. Run through enable-ssh.cmd (elevated). Needs topaz_win.pub (the
+# without the flash-drive loop. Run through enable-ssh.cmd (elevated). Needs creek_win.pub (the
 # Mac's key) next to this script. Writes enable-ssh.log and phone-ip.txt next to it.
 $ErrorActionPreference = 'Continue'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -32,7 +32,7 @@ if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
 }
 
 # 2. our key: admins use administrators_authorized_keys (Administrators + SYSTEM only), else the profile
-$keyFile = Join-Path $here 'topaz_win.pub'
+$keyFile = Join-Path $here 'creek_win.pub'
 if (Test-Path $keyFile) {
     $key = (Get-Content $keyFile -Raw).Trim()
     New-Item -ItemType Directory -Force 'C:\ProgramData\ssh' | Out-Null

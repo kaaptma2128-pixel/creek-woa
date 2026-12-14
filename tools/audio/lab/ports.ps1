@@ -2,7 +2,7 @@
 # word length 7), master port 4 = LO / AUX (ch 1, offset1 1, sint 7). Slave ports mirror them (stock
 # reads: slave 0x203 = 7, 0x220 = 1). Config goes to bank 1, frame bank 1 = 50x16 (stock 0x5000f),
 # then the broadcast bank switch (SCP_FrameCtrl_B1 = row 50 idx 1 << 3 | col 16 idx 7).
-. C:\topaz\stage\swr.ps1
+. C:\creek\stage\swr.ps1
 $m = 0x0a610000
 Set-Reg ($m + 0x1264) 0x0100001F; Set-Reg ($m + 0x127C) 0; Set-Reg ($m + 0x122C) 7; Set-Reg ($m + 0x1274) 0x63
 Set-Reg ($m + 0x1464) 0x01000107; Set-Reg ($m + 0x147C) 0; Set-Reg ($m + 0x1474) 0

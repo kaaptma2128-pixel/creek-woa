@@ -1,6 +1,6 @@
 # read every WCD937x register of the stock dump (reg: val) from our codec (TX slave, VA bus dev 1), print differences
-param([string]$Stock = "C:\topaz\stage\wcd937x_stock.txt")
-. C:\topaz\stage\swr.ps1
+param([string]$Stock = "C:\creek\stage\wcd937x_stock.txt")
+. C:\creek\stage\swr.ps1
 $va = 0x0a740000
 foreach ($l in Get-Content $Stock) {
   $p = $l -split ':'; $r = [Convert]::ToInt32($p[0].Trim(), 16); $s = [Convert]::ToInt32($p[1].Trim(), 16)

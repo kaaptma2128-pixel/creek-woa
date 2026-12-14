@@ -1,4 +1,4 @@
-/* BSD-style ioctl encoding for drm-uapi/drm.h on Windows (TopazGpu WDDM shim). */
+/* BSD-style ioctl encoding for drm-uapi/drm.h on Windows (CreekGpu WDDM shim). */
 #ifndef _SYS_IOCCOM_H_
 #define _SYS_IOCCOM_H_
 #define IOCPARM_MASK 0x1fff

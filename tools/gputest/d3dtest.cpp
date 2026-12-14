@@ -1,5 +1,5 @@
-// d3dtest - step B check (docs/P8_gpu.md): D3D11 on the TopazGpuW adapter through our UMD
-// (topazgpu_d3d10.dll = Mesa d3d10umd + freedreno). Picks the adapter by its DXGI description,
+// d3dtest - step B check (docs/P8_gpu.md): D3D11 on the CreekGpuW adapter through our UMD
+// (creekgpu_d3d10.dll = Mesa d3d10umd + freedreno). Picks the adapter by its DXGI description,
 // creates a device (feature level 10.x), clears a 64x64 render target to a known color, copies it
 // to a staging texture and reads pixels back. Exit 0 = the GPU (via freedreno) produced the color.
 #include <windows.h>

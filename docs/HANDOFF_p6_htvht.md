@@ -1,7 +1,7 @@
-# Handoff: P6 — HT/VHT (802.11n/ac) for TopazWifi (2026-10-01)
+# Handoff: P6 — HT/VHT (802.11n/ac) for CreekWifi (2026-10-01)
 
 ## State
-- **Wi-Fi works in Windows** with TopazWifi v0.4 (branch `display`, commit fd2b4b0 and before):
+- **Wi-Fi works in Windows** with CreekWifi v0.4 (branch `display`, commit fd2b4b0 and before):
   scan list in Settings, WPA2-PSK connect from Settings, DHCP, internet. Yandex speed test on the
   phone: **23.7 Mb/s down, 13.2 up, 35 ms** = the ceiling of the current *legacy* (11a/g, 54 Mb/s)
   association. Goal now: HT20 on 2.4 GHz, HT/VHT on 5 GHz (home AP `WiFi 2.4` is also on 5 GHz ch 64).
@@ -11,26 +11,26 @@
   one-off workflow that uploads `Include\10.0.26100.0\km\wificx`, `km\wlan\2.0`, `shared\netcx`.
 
 ## Code map
-- `drivers/TopazWifi/` (C++, WiFiCx 1.0 + NetAdapterCx 2.2 + KMDF 1.33, built by CI):
+- `drivers/CreekWifi/` (C++, WiFiCx 1.0 + NetAdapterCx 2.2 + KMDF 1.33, built by CI):
   `wdrv.cpp` driver/device, modem thread (boots the modem on every start unless
-  `C:\topaz\modem.off`), boot guard `C:\topaz\wifi.boot` (20 s); `wcaps.cpp` capabilities (PHY list
+  `C:\creek\modem.off`), boot guard `C:\creek\wifi.boot` (20 s); `wcaps.cpp` capabilities (PHY list
   already advertises HT/VHT); `wcmd.cpp` WDI dispatcher, scan; `wconn.cpp` TASK_CONNECT/DISCONNECT,
   association result (ActivePhyTypeList is ERP/OFDM now), link state (54000 kb/s now), keys;
   `wnet.cpp` NetAdapter + data path; `wmem.cpp` TLV allocators.
-- WLAN core in `drivers/TopazModem/` compiled with `TOPAZ_WIFICX` (`wlanif.h` = C/C++ interface):
+- WLAN core in `drivers/CreekModem/` compiled with `TOPAZ_WIFICX` (`wlanif.h` = C/C++ interface):
   `assoc.c` association state machine + WMI commands (VDEV_START, PEER_CREATE, MGMT_TX_SEND,
   PEER_ASSOC, VDEV_UP, INSTALL_KEY...), `htt.c` HTT setup + data TX/RX, `scan.c`, `wmi.c`, `htc.c`,
   `ce.c`, `Glink.c` (the 1 ms polling loop calls ScanPoll/HttPoll/AssocPoll/HttTxPoll).
 
 ## Build / test loop
-- Push to `display` -> CI `Build drivers` -> artifact `TopazWifi-arm64`
-  (`gh run download <id> -n TopazWifi-arm64`). Flash drive (exFAT/NTFS "Образы", may need
-  `diskutil mount disk4s1`): `/Volumes/Образы/topaz-woa/TopazWifi/` gets the .sys/.inf/.cat/.cer +
+- Push to `display` -> CI `Build drivers` -> artifact `CreekWifi-arm64`
+  (`gh run download <id> -n CreekWifi-arm64`). Flash drive (exFAT/NTFS "Образы", may need
+  `diskutil mount disk4s1`): `/Volumes/Образы/creek-woa/CreekWifi/` gets the .sys/.inf/.cat/.cer +
   `tools/deploy/install-wifi.cmd` as `install.cmd` and `copy-log-wifi.cmd` as `copy-log.cmd`.
-- User: `install.cmd`, wait 30 s, reboot, connect, `copy-log.cmd` -> `TopazWifi.log` on the flash.
-  Log = `C:\TopazWifi.log` (append; find the last `==== TopazWifi vX ====`). Photos come as HEIC:
+- User: `install.cmd`, wait 30 s, reboot, connect, `copy-log.cmd` -> `CreekWifi.log` on the flash.
+  Log = `C:\CreekWifi.log` (append; find the last `==== CreekWifi vX ====`). Photos come as HEIC:
   `sips -s format jpeg`. Redact SSIDs before committing logs (they are logged by scan.c).
-- Bump `TOPAZ_WIFI_VERSION` in `drivers/TopazWifi/wpch.h` each build. Never mention a UEFI
+- Bump `TOPAZ_WIFI_VERSION` in `drivers/CreekWifi/wpch.h` each build. Never mention a UEFI
   "Modem test" item to the user (their UEFI has none).
 
 ## HT/VHT plan (ath10k mac.c: peer_assoc_h_ht 2325, h_vht 2575, h_qos 2683, phymode 2723)

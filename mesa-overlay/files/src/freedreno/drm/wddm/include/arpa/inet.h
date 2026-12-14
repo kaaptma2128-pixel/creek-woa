@@ -1,4 +1,4 @@
-/* byte order helpers for freedreno_dt.c on Windows (TopazGpu shim) */
+/* byte order helpers for freedreno_dt.c on Windows (CreekGpu shim) */
 #ifndef _TOPAZGPU_ARPA_INET_H_
 #define _TOPAZGPU_ARPA_INET_H_
 #include <stdint.h>

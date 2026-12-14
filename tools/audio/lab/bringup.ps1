@@ -1,5 +1,5 @@
 # P9 A5: LPASS codec bring-up from a fresh boot (ADSP up). Safe set only (no 0xa7e0xxx: hangs).
-. C:\topaz\stage\lab.ps1
+. C:\creek\stage\lab.ps1
 $T = $global:TA
 function Init-Master([long]$m) {
   Set-Reg ($m + 0x008) 1; Set-Reg ($m + 0x008) 1; Set-Reg ($m + 0x1044) 1; Start-Sleep -Milliseconds 2

@@ -1,5 +1,5 @@
-// wasapitest: open the "Topaz Speaker" render endpoint in shared mode, play a 2 s 440 Hz tone and set
-// the endpoint volume, printing every HRESULT (TopazSpeaker / ACX bring-up check).
+// wasapitest: open the "Creek Speaker" render endpoint in shared mode, play a 2 s 440 Hz tone and set
+// the endpoint volume, printing every HRESULT (CreekSpeaker / ACX bring-up check).
 // usage: wasapitest [seconds] [volume 0..1]
 #include <windows.h>
 #include <mmdeviceapi.h>
@@ -34,7 +34,7 @@ int wmain(int argc, wchar_t **argv)
         PropVariantInit(&v);
         ps->GetValue(PKEY_Device_FriendlyName, &v);
         wprintf(L"endpoint %u state %lu: %s\n", i, state, v.pwszVal ? v.pwszVal : L"?");
-        if (v.pwszVal && wcsstr(v.pwszVal, L"Topaz") && dev == nullptr) {
+        if (v.pwszVal && wcsstr(v.pwszVal, L"Creek") && dev == nullptr) {
             dev = d;
             d->AddRef();
         }
@@ -43,7 +43,7 @@ int wmain(int argc, wchar_t **argv)
         d->Release();
     }
     if (dev == nullptr) {
-        printf("no Topaz endpoint\n");
+        printf("no Creek endpoint\n");
         return 1;
     }
     if (vol >= 0) {

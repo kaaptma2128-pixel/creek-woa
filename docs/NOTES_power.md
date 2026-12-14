@@ -13,7 +13,7 @@ All on QUP0 SE1 I2C (0x4A84000, GPIO 4/5):
 - **sm5602 @ 0x71**: fuel gauge.
 - **sc8551 / ln8000**: charge pumps (direct charging, the high-power path Xiaomi uses for 33 W).
 
-### What runs today (verified 2026-10-01, TopazBattery v0.7, log `docs/logs/TopazBattery-v0.7.log`)
+### What runs today (verified 2026-10-01, CreekBattery v0.7, log `docs/logs/CreekBattery-v0.7.log`)
 - **Type-C roles (DRP, no PD)** on rt1711h: toggling -> hub (partner Rd) = source + OTG boost,
   charger (partner Rp) = sink + charging, back to toggling on detach. Verified on the phone:
   hub -> charger -> charger -> hub, each re-plug detected in 1-2 s.
@@ -30,8 +30,8 @@ All on QUP0 SE1 I2C (0x4A84000, GPIO 4/5):
 - Every D0 exit sets rt1711h back to Rd/Rd so a charger always gives VBUS with no driver running;
   shutdown/restart also drops OTG.
 
-### USB-PD 9 V (verified 2026-10-02, TopazBattery v0.8, log `docs/logs/TopazBattery-v0.8.log`)
-- `drivers/TopazBattery/pd.c`: polled PD 2.0 sink on rt1711h, started when the Type-C state
+### USB-PD 9 V (verified 2026-10-02, CreekBattery v0.8, log `docs/logs/CreekBattery-v0.8.log`)
+- `drivers/CreekBattery/pd.c`: polled PD 2.0 sink on rt1711h, started when the Type-C state
   machine becomes a sink. Contract 9 V / 2 A in 249 ms after attach.
 - 65 W adapter Source_Capabilities (PD 3.0): 5/9/12/15 V 3 A, 20 V 3.25 A, **PPS 3.3-11 V 5 A**.
 - Measured at 9 V: VBUS 8.6-8.7 V (charger ADC), ICHG 1.95-2.0 A, ~8.2 W into the battery,
@@ -48,7 +48,7 @@ Register map: Xiaomi `drivers/power/supply/lionsemi/ln8000_charger.{c,h}` (e.g. 
   ADC works (VIN 16 mV, IIN 4.89 mA, VBAT 5 mV LSB). Die temperature channel reads raw 3 (useless).
 - Step 2 (v0.10): PD 3.0 + PPS with the pump off: 8.0/8.4/8.8/9.2/9.0 V requests are followed
   (ln8000 VIN ~0.2 V below at ~1 A), 20-130 ms per step, keep-alive every 5 s, no hard resets.
-- Step 3 (v0.12, log `docs/logs/TopazBattery-v0.12-cp-test.log`): **pump switching works.**
+- Step 3 (v0.12, log `docs/logs/CreekBattery-v0.12-cp-test.log`): **pump switching works.**
   Sequence: bq2589x charging off -> PPS 2*VBAT+300 mV at 1.5 A -> ln8000 VFLOAT 4.40 V, IIN 1.5 A,
   VAC OVP 11 V, RCP off -> STANDBY_EN=0, EN_1TO1=0 -> SYS_STS 0x04 (switching). 20 mV/s PPS steps
   held IBUS 0.94-1.03 A for 120 s, battery current (gauge) 1.8-2.1 A, 35 C, no faults, clean stop
@@ -76,8 +76,8 @@ Register map: Xiaomi `drivers/power/supply/lionsemi/ln8000_charger.{c,h}` (e.g. 
 - Check: put the phone to sleep with the power button for 30-60 min, wake it, then run
   `powercfg /sleepstudy` (HTML report: % time in DRIPS and the top blockers).
 
-### TopazModem and sleep (verified from code)
-- `TopazEvtD0Exit` stops the modem polling thread. `TopazEvtD0Entry` does not restart it
+### CreekModem and sleep (verified from code)
+- `CreekEvtD0Exit` stops the modem polling thread. `CreekEvtD0Entry` does not restart it
   (`g_Started`). The modem itself keeps running, so after a D0 exit there is no GLINK / rmtfs / WLAN
   service until a reboot.
 - The polling loop wakes every 1 ms and keeps a CPU out of deep idle.
@@ -88,14 +88,14 @@ Register map: Xiaomi `drivers/power/supply/lionsemi/ln8000_charger.{c,h}` (e.g. 
 ## 3. Volume up key
 
 ### Verified
-- `TopazButtons` reads only PON INT_RT_STS (SID 0, 0x810): KPDPWR = Power, RESIN = Vol-. Vol+ is
+- `CreekButtons` reads only PON INT_RT_STS (SID 0, 0x810): KPDPWR = Power, RESIN = Vol-. Vol+ is
   not read at all; its HID usage (Consumer Volume Increment) is already in the report descriptor.
-- Stock DT (`~/work/topaz/backup/fdt.dts`): `gpio_keys/vol_up` = `<&pm6125_gpios 5 GPIO_ACTIVE_LOW>`,
+- Stock DT (`~/work/creek/backup/fdt.dts`): `gpio_keys/vol_up` = `<&pm6125_gpios 5 GPIO_ACTIVE_LOW>`,
   key code 115, wakeup; pinctrl `key_vol_up_default`: gpio5, function normal, input-enable,
   bias-pull-up. PM6125 GPIO controller `pinctrl@c000` -> GPIO5 = peripheral 0xC4 (SID 0).
 - Not related to the missing speaker driver.
 
-### Plan (next TopazButtons change)
+### Plan (next CreekButtons change)
 Find the observer channel for PPID 0x0C4 like PON. Read the GPIO real-time status (pinctrl-spmi-gpio
 `PMIC_GPIO_REG_RT_STS`-style register; confirm the offset for this GPIO subtype first). Pressed =
 level low. Send Volume Increment.

@@ -1,0 +1,57 @@
+;
+; CreekGpu.inf - Adreno 610 bring-up (G1) on Redmi Note 12 4G (creek/tapas, SM6225)
+; Root-enumerated KMDF test driver: GPU clocks, power domains, microcode, ring buffer.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+CatalogFile = CreekGpu.cat
+DriverVer   = ; set by stampinf
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+CreekGpu.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NT$ARCH$.10.0...16299
+
+[Standard.NT$ARCH$.10.0...16299]
+%DeviceDesc% = CreekGpu_Device, Root\CreekGpu
+
+[CreekGpu_Device.NT]
+CopyFiles = CreekGpu_CopyFiles
+
+[CreekGpu_CopyFiles]
+CreekGpu.sys
+
+[CreekGpu_Device.NT.Services]
+AddService = CreekGpu, 0x00000002, CreekGpu_Service
+
+[CreekGpu_Service]
+DisplayName   = %ServiceName%
+ServiceType   = 1               ; SERVICE_KERNEL_DRIVER
+StartType     = 3               ; SERVICE_DEMAND_START
+ErrorControl  = 1               ; SERVICE_ERROR_NORMAL
+ServiceBinary = %13%\CreekGpu.sys
+
+[CreekGpu_Device.NT.Wdf]
+KmdfService = CreekGpu, CreekGpu_WdfSection
+
+[CreekGpu_WdfSection]
+KmdfLibraryVersion = $KMDFVERSION$
+
+[Strings]
+ProviderName     = "creek-woa"
+ManufacturerName = "creek-woa"
+DiskName         = "CreekGpu Installation Disk"
+DeviceDesc       = "Adreno 610 bring-up (Redmi Note 12 4G)"
+ServiceName      = "CreekGpu"

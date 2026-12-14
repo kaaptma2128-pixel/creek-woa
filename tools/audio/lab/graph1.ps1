@@ -1,5 +1,5 @@
 # P9 A5: minimal device graph = CODEC_DMA_SINK on RX_CODEC_DMA_RX_0 (no input), open/config/prepare/start
-. C:\topaz\stage\lab.ps1
+. C:\creek\stage\lab.ps1
 $T = $global:TA
 $SG = 0x4001; $CONT = 0x4101; $MOD = 0x7001
 function Apm([long]$op, [long[]]$dw) { $a = @('apm', '1', '1', ('0x{0:x}' -f $op)) + ($dw | % { '0x{0:x}' -f ($_ -band 0xFFFFFFFFL) }); & $T @a }

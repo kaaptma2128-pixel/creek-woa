@@ -1,7 +1,7 @@
-# Roadmap: Windows on Redmi Note 12 4G (topaz) — updated 2026-10-04
+# Roadmap: Windows on Redmi Note 12 4G (creek) — updated 2026-10-04
 
 What works, what is being done now, and the plan for the remaining hardware. Hardware facts marked
-**DT** come from the stock device tree (s8build `~/work/topaz/backup/fdt.dts`). Items marked
+**DT** come from the stock device tree (s8build `~/work/creek/backup/fdt.dts`). Items marked
 **hypothesis** still need checking on the phone.
 
 Costs are in working hours, calibrated on Wi-Fi: from the first research note to internet in
@@ -14,19 +14,19 @@ wants something undocumented — each item lists its main unknown.
 ## Works today
 | Block | Driver | Notes |
 |---|---|---|
-| Boot, UFS, CPU, display (UEFI framebuffer) | Mu-Silicium + `uefi/` patches, `TopazDisplay` (KMDOD) | no GPU acceleration |
-| USB host (hub, mouse, keyboard, flash drive) | `TopazOtgDxe` + XHCI DSDT | |
-| Touchscreen (FT5452, 10 fingers) | `TopazTouch` | polled |
-| Buttons Power / Vol- / Vol+ | `TopazButtons` | PMIC over the SPMI observer |
-| Battery, charging (~2 A at 5 V), Type-C roles | `TopazBattery` | `docs/NOTES_power.md` |
-| Modem boot (MPSS), GLINK/QRTR, rmtfs | `TopazModem` core | base for Wi-Fi and SIM |
-| **Wi-Fi** (scan, WPA2, internet) | `TopazWifi` (WiFiCx) | legacy 54 Mb/s for now |
-| CPU at max clocks | `TopazCpu` | `C:\topaz\cpu.max` |
-| **GPU** (Adreno 610, DWM on the GPU, D3D10/11) | `TopazGpuW` v0.45.5 + Mesa UMD | GPU0 UEFI; 1260 MHz with RPM votes; `docs/P8_gpu.md` |
-| Brightness slider | `TopazGpuW` / `TopazBacklight` | |
-| RPM requests | `TopazRpm` | IPA clock, GPU CX + DDR, L14, LPI rails (flags) |
-| **Speaker** (Windows sound device) | `TopazAudio` + `TopazSpeaker` (ACX) | `docs/P9_audio.md`; ADSP re-armed every boot |
-| SIM registration (LTE) | `TopazModem` / `TopazWifi` | data call in progress, `docs/P9_sim.md` |
+| Boot, UFS, CPU, display (UEFI framebuffer) | Mu-Silicium + `uefi/` patches, `CreekDisplay` (KMDOD) | no GPU acceleration |
+| USB host (hub, mouse, keyboard, flash drive) | `CreekOtgDxe` + XHCI DSDT | |
+| Touchscreen (FT5452, 10 fingers) | `CreekTouch` | polled |
+| Buttons Power / Vol- / Vol+ | `CreekButtons` | PMIC over the SPMI observer |
+| Battery, charging (~2 A at 5 V), Type-C roles | `CreekBattery` | `docs/NOTES_power.md` |
+| Modem boot (MPSS), GLINK/QRTR, rmtfs | `CreekModem` core | base for Wi-Fi and SIM |
+| **Wi-Fi** (scan, WPA2, internet) | `CreekWifi` (WiFiCx) | legacy 54 Mb/s for now |
+| CPU at max clocks | `CreekCpu` | `C:\creek\cpu.max` |
+| **GPU** (Adreno 610, DWM on the GPU, D3D10/11) | `CreekGpuW` v0.45.5 + Mesa UMD | GPU0 UEFI; 1260 MHz with RPM votes; `docs/P8_gpu.md` |
+| Brightness slider | `CreekGpuW` / `CreekBacklight` | |
+| RPM requests | `CreekRpm` | IPA clock, GPU CX + DDR, L14, LPI rails (flags) |
+| **Speaker** (Windows sound device) | `CreekAudio` + `CreekSpeaker` (ACX) | `docs/P9_audio.md`; ADSP re-armed every boot |
+| SIM registration (LTE) | `CreekModem` / `CreekWifi` | data call in progress, `docs/P9_sim.md` |
 
 ## In progress (2026-10-04)
 - **SIM mobile data**: AP IPA/GSI data path, `docs/HANDOFF_p9_sim_data.md`.
@@ -42,7 +42,7 @@ wants something undocumented — each item lists its main unknown.
 ## Planned
 | # | Item | Shared base | Cost | Main unknown |
 |---|---|---|---|---|
-| 0 | **CPU frequency** (no DVFS in Windows: no Qualcomm PEP/PPM) | — | **done (fixed max, TopazCpu v0.1)**; load-based governor + thermal a few hours | heat / battery at max level |
+| 0 | **CPU frequency** (no DVFS in Windows: no Qualcomm PEP/PPM) | — | **done (fixed max, CreekCpu v0.1)**; load-based governor + thermal a few hours | heat / battery at max level |
 | 1 | Screen rotation (accelerometer / gyro) | display rotation; ADSP if the IMU sits behind it | display ~1 h; sensor: a few hours direct, ~1 day via ADSP | is the IMU bus open to apps |
 | 2 | SIM: mobile internet (**no calls**) | running modem + QRTR (already have) | QMI (SIM, network, data call) a few hours; IPA data path ~1 day; "Cellular" page ~1 day | IPA/GSI bring-up |
 | 3 | Sound (speaker, headphones) | ADSP boot + AudioReach | ADSP boot a few hours (PAS + GLINK code exists); graph + ACX 1-2 days | AudioReach graph / calibration |
@@ -64,19 +64,19 @@ The GPU experiment and display improvements fit in between; camera last.
 - Plan: log the LUT and PERF_STATE from a driver (read only) → set the top level for both domains
   (voltage and thermal throttling are handled by the OSM/LMh hardware) → later a simple governor
   from CPU load (and idle states / PEP for battery).
-- **Result (TopazCpu v0.1, 2026-10-01):** the bootloader leaves silver at level 4 = 1516 MHz and
+- **Result (CreekCpu v0.1, 2026-10-01):** the bootloader leaves silver at level 4 = 1516 MHz and
   **gold at level 0 = 300 MHz** (of 2803). Tables: silver 300/691/940/1190/1516/1804/1900 MHz
   (552-800 mV), gold 300/806/1056/1344/1766/2208/2400/2592/2803 MHz (572-908 mV). With
-  `C:\topaz\cpu.max` both clusters go to the top level: single-core SHA-256 gold 2 → 21 MB/s, silver
+  `C:\creek\cpu.max` both clusters go to the top level: single-core SHA-256 gold 2 → 21 MB/s, silver
   5 → 7 MB/s; the user: "стало СИЛЬНО лучше". One hang a few minutes later (cause unknown, user
   killed a task → black screen, hard reboot); stable after the reboot so far. CURRENT_VOTE (0x704)
   reads a constant 0x0474009e on both domains — not the running level on this SoC; drop it in v0.2.
-  Install over SSH: package to `C:\topaz\stage\TopazCpu`, certutil Root/TrustedPublisher, devcon
-  install; undo: delete `C:\topaz\cpu.max` + `devcon restart Root\TopazCpu`.
+  Install over SSH: package to `C:\creek\stage\CreekCpu`, certutil Root/TrustedPublisher, devcon
+  install; undo: delete `C:\creek\cpu.max` + `devcon restart Root\CreekCpu`.
 
 ## 1. Screen rotation
 - Windows auto-rotation needs only an **accelerometer** (gyro is optional). Two parts:
-  1. **Display**: `TopazDisplay` (from the Microsoft KMDOD sample) advertises Identity + Rotate90 only
+  1. **Display**: `CreekDisplay` (from the Microsoft KMDOD sample) advertises Identity + Rotate90 only
      (`bdd_dmm.cxx`). Add 180/270 in the rotation support and the blit path. Cost: ~1 hour.
   2. **Sensor**: no accel/gyro node on the apps I2C buses in the DT; the DT has
      `qcom,fastrpc-adsp-sensors-pdr` → **hypothesis:** the IMU is owned by the ADSP sensor framework
@@ -92,7 +92,7 @@ The GPU experiment and display improvements fit in between; camera last.
 ## 2. SIM: mobile internet (calls are out of scope)
 - Already have: MPSS running, QRTR, rmtfs serving the EFS, so modem QMI services are reachable.
 - Steps:
-  1. QMI clients in TopazModem, log only: DMS (IMEI, online mode), UIM (SIM state, PIN),
+  1. QMI clients in CreekModem, log only: DMS (IMEI, online mode), UIM (SIM state, PIN),
      NAS (registration, signal), WDS (start a data call with an APN).
   2. Data path: **IPA v4.2** (DT: `qcom,ipa@0x5800000`, `qcom,ipa-hw-ver = <0x10>`) + GSI. Linux
      mainline `drivers/net/ipa` supports v4.2 (sc7180) = the open reference. IPA has its own SMMU
@@ -107,7 +107,7 @@ The GPU experiment and display improvements fit in between; camera last.
 ## 3. Sound (speaker, headphones)
 - Hardware (DT):
   - LPASS "Bolero" digital codec (VA / RX / TX macros) + **WCD937x** analog codec over SoundWire;
-  - speaker amp on **QUP0 SE1 I2C** (the bus TopazBattery already drives), three alternatives in
+  - speaker amp on **QUP0 SE1 I2C** (the bus CreekBattery already drives), three alternatives in
     the DT: `fs16xx` @0x34, `aw87xxx` @0x59, `sia81xx` @0x2b, shared reset GPIO 106 → an I2C probe
     tells which one is fitted (aw87xxx / sia81xx are analog amps fed by the codec);
   - `fsa4480` @0x42 = USB-C audio switch;
@@ -131,7 +131,7 @@ The GPU experiment and display improvements fit in between; camera last.
   entries + driver package). Own driver = the biggest item on this list (weeks): WDDM kernel part
   (memory manager, ring buffer, A6xx init without GMU — Linux msm/Freedreno as the hardware
   reference) + a D3D user-mode driver; a display-only + compute path could come first.
-- Cheap display work in `TopazDisplay` meanwhile: rotation (see 1), **brightness** via MIPI DCS
+- Cheap display work in `CreekDisplay` meanwhile: rotation (see 1), **brightness** via MIPI DCS
   0x51 through the MDSS DSI host (AMOLED, video mode) → Windows brightness slider, panel off/on
   (DCS 0x28/0x10) for sleep, vsync from MDP interrupts.
 

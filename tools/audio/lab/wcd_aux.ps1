@@ -1,6 +1,6 @@
 # WCD937x: init (wcd937x_init_reg) + RX clocks + AUX DAC/PA, values from the stock dump while playing.
 # Registers go through the TX slave (VA SoundWire bus, device 1).
-. C:\topaz\stage\swr.ps1
+. C:\creek\stage\swr.ps1
 $va = 0x0a740000
 function W([int]$r, [int]$v) { Swr-Wr $va 1 $r $v; Start-Sleep -Milliseconds 1 }
 W 0x3103 0xD6                      # SLEEP_CTL (stock)

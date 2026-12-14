@@ -1,5 +1,5 @@
 /*
- * tgputest - step A check of TopazGpuW (docs/P8_gpu.md) without any UMD: find the adapter by
+ * tgputest - step A check of CreekGpuW (docs/P8_gpu.md) without any UMD: find the adapter by
  * its UMDRIVERPRIVATE magic, then drive it with the msm-ioctl escapes exactly like the freedreno
  * shim would: VERSION, GET_PARAM, two GEM_NEW + MMAP, an IB with CP_MEM_WRITE into the second
  * BO, GEM_SUBMIT, WAIT_FENCE, read back. Prints everything; exit code 0 = the GPU wrote 0xC0FFEE01.
@@ -10,7 +10,7 @@
 #include <string.h>
 #include <d3dkmthk.h>
 
-#include "../../drivers/TopazGpuW/topazgpu_escape.h"
+#include "../../drivers/CreekGpuW/creekgpu_escape.h"
 
 typedef unsigned int __u32;
 typedef int __s32;
@@ -40,7 +40,7 @@ static D3DKMT_HANDLE g_Adapter;
 
 static int Esc(unsigned nr, void *data, unsigned size)
 {
-   static struct topazgpu_escape e;
+   static struct creekgpu_escape e;
    D3DKMT_ESCAPE k = {0};
    NTSTATUS st;
 
@@ -76,7 +76,7 @@ static int NewBo(unsigned size, unsigned *handle, unsigned long long *iova, vola
 {
    struct drm_msm_gem_new n = { size, 0x20000 /* MSM_BO_WC */, 0 };
    struct drm_msm_gem_info i = {0};
-   struct topazgpu_mmap m = {0};
+   struct creekgpu_mmap m = {0};
    int r = Esc(DRM_COMMAND_BASE + DRM_MSM_GEM_NEW, &n, sizeof(n));
    if (r) return r;
    *handle = n.handle;
@@ -144,7 +144,7 @@ int main(int argc, char **argv)
 {
    D3DKMT_ENUMADAPTERS2 en = {0};
    D3DKMT_ADAPTERINFO infos[16];
-   struct topazgpu_version v = {0};
+   struct creekgpu_version v = {0};
    static const unsigned params[] = { 1, 2, 3, 4, 5, 6, 14, 15 };
    unsigned i, ib, dst, magic;
    unsigned long long ibIova, dstIova;
@@ -171,7 +171,7 @@ int main(int argc, char **argv)
       if (D3DKMTQueryAdapterInfo(&q) == 0 && priv == TOPAZGPU_ESC_MAGIC)
          g_Adapter = infos[i].hAdapter;
    }
-   printf("adapters: %u, TopazGpuW: %s\n", en.NumAdapters, g_Adapter ? "found" : "NOT FOUND");
+   printf("adapters: %u, CreekGpuW: %s\n", en.NumAdapters, g_Adapter ? "found" : "NOT FOUND");
    if (!g_Adapter)
       return 2;
    if (argc > 1 && strcmp(argv[1], "render") == 0)

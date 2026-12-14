@@ -1339,7 +1339,7 @@ DefinitionBlock ("", "DSDT", 2, "QCOMM ", "SM6225 ", 0x00000003)
         })
         Device (USB0)
         {
-            Name (_HID, "PNP0D10")  // generic XHCI; DWC3 left in host mode by UEFI (topaz-woa)
+            Name (_HID, "PNP0D10")  // generic XHCI; DWC3 left in host mode by UEFI (creek-woa)
             Name (_CID, "PNP0D10")
             Name (_UID, Zero)
             Name (_CCA, Zero)
@@ -1356,7 +1356,7 @@ DefinitionBlock ("", "DSDT", 2, "QCOMM ", "SM6225 ", 0x00000003)
         }
         Device (GPU0)
         {
-            // topaz-woa: Adreno 610 for the TopazGpuW WDDM driver. A real interrupt resource lets
+            // creek-woa: Adreno 610 for the CreekGpuW WDDM driver. A real interrupt resource lets
             // Dxgkrnl's GPU scheduler (VidSch) drive the adapter; the root-enumerated device never got
             // SubmitCommand (docs/P8_gpu.md step C1).
             Name (_HID, "TPZG0610")
@@ -1367,8 +1367,8 @@ DefinitionBlock ("", "DSDT", 2, "QCOMM ", "SM6225 ", 0x00000003)
                 Memory32Fixed (ReadWrite, 0x05900000, 0x00090000, )
                 Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive, ,, ) { 0x000000D1 }  // GIC SPI 177
             })
-            // TopazOtgDxe "Windows (no GPU)" patches this OneOp to ZeroOp and the _HID string
-            // above to "TPZX0610" in the installed DSDT (TopazDisplay then keeps the panel).
+            // CreekOtgDxe "Windows (no GPU)" patches this OneOp to ZeroOp and the _HID string
+            // above to "TPZX0610" in the installed DSDT (CreekDisplay then keeps the panel).
             Name (GPUE, One)
             Method (_STA, 0, NotSerialized)
             {

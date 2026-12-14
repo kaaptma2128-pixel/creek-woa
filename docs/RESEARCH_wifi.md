@@ -1,7 +1,7 @@
-# Wi-Fi on topaz under Windows — research log
+# Wi-Fi on creek under Windows — research log
 
 Status: **WLAN firmware reports FW_READY**, all from UEFI (P1+P2+P3). Started 2026-10-01.
-Source of facts: the phone's DTB (`~/work/topaz/backup/fdt.dts`), Linux upstream/MiCode drivers.
+Source of facts: the phone's DTB (`~/work/creek/backup/fdt.dts`), Linux upstream/MiCode drivers.
 
 ## 1. What the hardware is
 
@@ -66,8 +66,8 @@ Linux references: `drivers/remoteproc/qcom_q6v5_pas.c`, `drivers/firmware/qcom_s
         the modem fetches it over QRTR TFTP (Linux: `tqftpserv`)
       - board data `bdwlan.bin` + `bdwlan.1xx/2xx/bxx` variants (picked by board id via WLFW QMI)
       - `modemr.jsn` / `modemuw.jsn` = pd-mapper service lists (root_pd, qmi instance 180: servreg, pdr, gps)
-      - EFS backups for rmtfs: `modemst1`, `modemst2`, `fsg` (in `~/work/topaz/backup`)
-- [x] P1 Spike in UEFI (RAM boot), `uefi/TopazOtgDxe/ModemPas.c`, menu "Modem test":
+      - EFS backups for rmtfs: `modemst1`, `modemst2`, `fsg` (in `~/work/creek/backup`)
+- [x] P1 Spike in UEFI (RAM boot), `uefi/CreekOtgDxe/ModemPas.c`, menu "Modem test":
       **2026-10-01: TZ authenticated and started MPSS** (init_image 0/0, mem_setup 0/0,
       auth_and_reset 0/0). Facts: raw SMC64 SiP calls (0x420002xx) from UEFI are accepted,
       all PIL calls available; firmware read from modem_a (FAT, after ConnectController on all
@@ -109,8 +109,8 @@ Linux references: `drivers/remoteproc/qcom_q6v5_pas.c`, `drivers/firmware/qcom_s
         100 blocks, then "User-PD grace timer expired for wlan_process").
       - **Gotcha 2:** console output on the 1080x2400 GOP is slow (scrolling); spamming lines
         made the PD miss its grace timer. Use the timer counter for timestamps.
-- [x] P2b+P3 in Windows: `drivers/TopazModem` v0.3 **2026-10-01: WLAN FIRMWARE READY under Windows**
-      (log `docs/logs/TopazModem-v0.3.log`): SMC from the Windows kernel works exactly like from UEFI,
+- [x] P2b+P3 in Windows: `drivers/CreekModem` v0.3 **2026-10-01: WLAN FIRMWARE READY under Windows**
+      (log `docs/logs/CreekModem-v0.3.log`): SMC from the Windows kernel works exactly like from UEFI,
       READY 0.25 s after auth_and_reset, wlanmdsp.mbn over tftp in 0.4 s, FW_READY 4.3 s after GLINK
       start, modem READY for 5.5+ min, 43 services. Lessons: v0.1 bugchecked on
       `KeQueryInterruptTimePrecise(NULL)` (out param is mandatory); v0.2 rmtfs buffer at 0xFFD00000

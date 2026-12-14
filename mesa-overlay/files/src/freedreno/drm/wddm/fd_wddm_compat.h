@@ -1,4 +1,4 @@
-/* Force-included into every Mesa file when freedreno is built for Windows (TopazGpu). */
+/* Force-included into every Mesa file when freedreno is built for Windows (CreekGpu). */
 #ifndef FD_WDDM_COMPAT_H
 #define FD_WDDM_COMPAT_H
 #include <time.h>

@@ -1,6 +1,6 @@
-# topaz-woa
+# creek-woa
 
-Windows on ARM for **Redmi Note 12 4G** (`topaz` / `tapas`, Qualcomm SM6225 "khaje").
+Windows on ARM for **Redmi Note 12 4G** (`creek` / `tapas`, Qualcomm SM6225 "khaje").
 
 Status (2026-10-04, evening): Windows 11 ARM64 (22621) boots to the desktop via [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium) UEFI with the patches in `uefi/`.
 The desktop can be composed by **DWM on the Adreno 610 GPU** (see [GPU](#gpu-adreno-610) below).
@@ -9,16 +9,16 @@ The desktop can be composed by **DWM on the Adreno 610 GPU** (see [GPU](#gpu-adr
 |---|---|
 | Boot to desktop (UEFI from RAM via `fastboot boot`) | works |
 | Display (UEFI framebuffer), UFS, CPU | works |
-| **GPU (Adreno 610), DWM hardware composition** | **works** — `TopazGpuW` (WDDM KMD) + Mesa freedreno/d3d10umd UMD, needs the GPU0 UEFI image |
+| **GPU (Adreno 610), DWM hardware composition** | **works** — `CreekGpuW` (WDDM KMD) + Mesa freedreno/d3d10umd UMD, needs the GPU0 UEFI image |
 | Brightness slider | works — through the display/GPU adapter |
-| CPU clocks (both clusters at max) | works — `TopazCpu` (`C:\topaz\cpu.max`) |
-| **USB host / OTG** (bus-powered hub, mouse, keyboard, flash drive) | **works** — `TopazOtgDxe` + XHCI DSDT |
-| **Touchscreen** (FocalTech FT5452, 10 fingers) | **works** — `TopazTouch` (polled, ~150 reports/s) |
-| Buttons (Power, Vol-, Vol+) | works — `TopazButtons` |
-| Battery, charging, Type-C roles | works — `TopazBattery` |
-| **Wi-Fi** (scan, WPA2, internet) | **works** — `TopazWifi` (legacy 54 Mb/s for now) |
-| **Speaker** (Windows sound device, apps + volume slider) | **works** — `TopazAudio` (ADSP / AudioReach) + `TopazSpeaker` (ACX endpoint), [docs/P9_audio.md](docs/P9_audio.md) |
-| RPM requests (rails, clocks) | works — `TopazRpm` (IPA clock, GPU CX level + DDR, codec buck L14) |
+| CPU clocks (both clusters at max) | works — `CreekCpu` (`C:\creek\cpu.max`) |
+| **USB host / OTG** (bus-powered hub, mouse, keyboard, flash drive) | **works** — `CreekOtgDxe` + XHCI DSDT |
+| **Touchscreen** (FocalTech FT5452, 10 fingers) | **works** — `CreekTouch` (polled, ~150 reports/s) |
+| Buttons (Power, Vol-, Vol+) | works — `CreekButtons` |
+| Battery, charging, Type-C roles | works — `CreekBattery` |
+| **Wi-Fi** (scan, WPA2, internet) | **works** — `CreekWifi` (legacy 54 Mb/s for now) |
+| **Speaker** (Windows sound device, apps + volume slider) | **works** — `CreekAudio` (ADSP / AudioReach) + `CreekSpeaker` (ACX endpoint), [docs/P9_audio.md](docs/P9_audio.md) |
+| RPM requests (rails, clocks) | works — `CreekRpm` (IPA clock, GPU CX level + DDR, codec buck L14) |
 | SIM | SIM / LTE registration work; mobile data in progress ([docs/P9_sim.md](docs/P9_sim.md)) |
 | OpenGL / Vulkan apps | not yet (D3D10/11 only) — plan in [docs/P10_opengl_vulkan.md](docs/P10_opengl_vulkan.md) |
 | Rotation | portrait only on the GPU path (rotation attempt v0.46-v0.49 dropped); worked on the plain display driver |
@@ -32,18 +32,18 @@ How to boot and install drivers: [docs/WINDOWS_USB_AND_INSTALL.md](docs/WINDOWS_
 ## Layout
 | Path | What |
 |---|---|
-| `uefi/build_topaz_uefi.sh` | One-shot build of the working UEFI image (applies everything below, builds, repacks v4) |
-| `uefi/patches/` | Mu-Silicium patches: topaz memory map (**required**), EnhancedFat fixes, TopazOtgDxe hookup, DSDT diff |
-| `uefi/TopazOtgDxe/` | UEFI DXE: charger OTG boost (5 V VBUS for USB host) over raw GENI I2C |
+| `uefi/build_creek_uefi.sh` | One-shot build of the working UEFI image (applies everything below, builds, repacks v4) |
+| `uefi/patches/` | Mu-Silicium patches: creek memory map (**required**), EnhancedFat fixes, CreekOtgDxe hookup, DSDT diff |
+| `uefi/CreekOtgDxe/` | UEFI DXE: charger OTG boost (5 V VBUS for USB host) over raw GENI I2C |
 | `uefi/acpi/` | DSDT with plain XHCI `USB0` (`.dsl` source + compiled `.aml`) |
 | `uefi/mu_v4pack.sh` | Repack Mu image to boot header v4 (Xiaomi ABL ignores v1) |
-| `drivers/TopazTouch/` | FocalTech FT5452 touchscreen: TLMM + GCC + GENI I2C (polled) → VHF HID touch screen |
-| `drivers/TopazGpuW/` | WDDM display + render KMD for the Adreno 610 (power-up, zap, SMMU, ring, msm-style escapes, MDP scanout) |
+| `drivers/CreekTouch/` | FocalTech FT5452 touchscreen: TLMM + GCC + GENI I2C (polled) → VHF HID touch screen |
+| `drivers/CreekGpuW/` | WDDM display + render KMD for the Adreno 610 (power-up, zap, SMMU, ring, msm-style escapes, MDP scanout) |
 | `mesa-overlay/` | Mesa UMD sources/patches (freedreno + d3d10umd + WDDM winsys), built by `.github/workflows/mesa.yml` |
-| `drivers/TopazAudio/` | ADSP boot (PAS), SMP2P/GLINK/QRTR/GPR to AudioReach, lab interface `\\.\TopazAudio` (GPR, MMIO, I2C) |
-| `drivers/TopazSpeaker/` | ACX 1.0 speaker endpoint: codec bring-up, pull-mode DSP graph, volume (talks to TopazAudio) |
-| `drivers/TopazRpm/` | RPM GLINK client: IPA clock, GPU CX/DDR votes, L14, LPI rails (opt-in flags) |
-| `drivers/TopazDisplay/`, `TopazWifi/`, `TopazModem/`, `TopazBattery/`, `TopazButtons/`, `TopazCpu/` | the other platform drivers |
+| `drivers/CreekAudio/` | ADSP boot (PAS), SMP2P/GLINK/QRTR/GPR to AudioReach, lab interface `\\.\CreekAudio` (GPR, MMIO, I2C) |
+| `drivers/CreekSpeaker/` | ACX 1.0 speaker endpoint: codec bring-up, pull-mode DSP graph, volume (talks to CreekAudio) |
+| `drivers/CreekRpm/` | RPM GLINK client: IPA clock, GPU CX/DDR votes, L14, LPI rails (opt-in flags) |
+| `drivers/CreekDisplay/`, `CreekWifi/`, `CreekModem/`, `CreekBattery/`, `CreekButtons/`, `CreekCpu/` | the other platform drivers |
 | `tools/gpu/` | GPU test tools: `fpsbench.ps1`, `movebench.ps1`, `touchrate.ps1`, `hangwatch.ps1` |
 | `tools/audio/` | `taudio` (lab CLI), `wasapitest`, `kstest`, `lab/*.ps1` (the scripted speaker bring-up) |
 | `tools/deploy/install-manual.cmd` | Self-elevating installer for a driver package on a flash drive |
@@ -71,9 +71,9 @@ BSD-2-Clause-Patent; fonts SIL OFL 1.1, Selawik-based) — see [NOTICE.md](NOTIC
 | Display FB | 0x5C000000, 1080x2400 XRGB8888 (continuous splash) |
 
 ## Driver install (test-signed)
-Test signing is on in BCD (element `16000049`). Copy the CI artifact `TopazTouch-arm64` to a flash
+Test signing is on in BCD (element `16000049`). Copy the CI artifact `CreekTouch-arm64` to a flash
 drive with `tools/deploy/install-manual.cmd` and run it (asks for admin). Windows boots with its clock
-at 2022-05-07 — CI certs are valid from 2015 for that reason. Driver log: `C:\TopazTouch.log`.
+at 2022-05-07 — CI certs are valid from 2015 for that reason. Driver log: `C:\CreekTouch.log`.
 
 ## GPU (Adreno 610)
 
@@ -84,13 +84,13 @@ the stack is built from open pieces. Running notes: [docs/P8_gpu.md](docs/P8_gpu
 ```
  DWM / apps (D3D11 on FL10)
    │  D3D10 DDI
- topazgpu_d3d10.dll  = Mesa d3d10umd (gallium frontend)
+ creekgpu_d3d10.dll  = Mesa d3d10umd (gallium frontend)
    │                 → tgsi_to_nir → ir3 compiler (Adreno shader ISA)
    │                 → freedreno a6xx gallium driver (command streams, GMEM/sysmem, blits)
    │                 → freedreno "msm" DRM backend over a WDDM winsys (fd_wddm.c):
    │                   every DRM ioctl (GEM_NEW, GEM_SUBMIT, WAIT_FENCE …) = one D3DKMTEscape
    │  pfnEscapeCb / pfnPresentCb
- TopazGpuW.sys (WDDM 2.x KMD, display + render)
+ CreekGpuW.sys (WDDM 2.x KMD, display + render)
    ├─ power: GPU CC GDSCs/clocks, gpu_cc_pll0 (Zonda) for the core clock, zap shader via TZ (PAS 13)
    ├─ identity SMMU context, CP ring, SQE microcode, CP_ME_INIT
    ├─ msm escapes: GEM BOs (contiguous, identity-mapped), submit (≤512 IBs), fences, CPU_PREP
@@ -99,13 +99,13 @@ the stack is built from open pieces. Running notes: [docs/P8_gpu.md](docs/P8_gpu
    └─ async present: a flip waits in the KMD until the BO's GPU fence completed
 ```
 - The GPU adapter exists only in the **GPU0 UEFI image** (ACPI `GPU0` device), RAM-booted with
-  `fastboot boot Mu-topaz-v4-GPU0-RELEASE.img`; the flashed UEFI keeps the plain framebuffer driver
-  (`TopazDisplay`), which yields the panel when GPU0 is present.
-- UMD opt-in: `C:\topaz\umd.enable`. Debug switches for the UMD process environment: `C:\ProgramData\topaz\umd.env`
-  (`NAME=VALUE` lines, e.g. `TOPAZ_TIMING=1`, `FD_MESA_DEBUG=…`); log `C:\ProgramData\topaz\umd-<pid>.log` when
-  `umd.log.enable` exists. KMD log `C:\TopazGpuW.log` (an `fps:` line per second).
-- GPU clock: `C:\topaz\gpu.mhz` = one of the stock OPPs (320 465 600 785 820 980 1025 1100 1260); the phone runs
-  **1260** with `TopazRpm` + `C:\topaz\rpm.gpu` voting CX TURBO_L1 (rwcx 0x1a0) and the top DDR (bimc) level.
+  `fastboot boot Mu-creek-v4-GPU0-RELEASE.img`; the flashed UEFI keeps the plain framebuffer driver
+  (`CreekDisplay`), which yields the panel when GPU0 is present.
+- UMD opt-in: `C:\creek\umd.enable`. Debug switches for the UMD process environment: `C:\ProgramData\creek\umd.env`
+  (`NAME=VALUE` lines, e.g. `TOPAZ_TIMING=1`, `FD_MESA_DEBUG=…`); log `C:\ProgramData\creek\umd-<pid>.log` when
+  `umd.log.enable` exists. KMD log `C:\CreekGpuW.log` (an `fps:` line per second).
+- GPU clock: `C:\creek\gpu.mhz` = one of the stock OPPs (320 465 600 785 820 980 1025 1100 1260); the phone runs
+  **1260** with `CreekRpm` + `C:\creek\rpm.gpu` voting CX TURBO_L1 (rwcx 0x1a0) and the top DDR (bimc) level.
 - KMD **v0.45.8**: screen off = backlight off (no frozen boot picture); vsync really 60 Hz (timer-callback tolerance + 1 ms timer resolution; it ran at 31-40 Hz),
   at most one flip completion per vsync, per-second `fps:` stats (shown / flips / vsync notifies).
 

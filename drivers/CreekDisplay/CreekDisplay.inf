@@ -1,0 +1,62 @@
+;
+; CreekDisplay.inf - display-only WDDM driver for Redmi Note 12 4G (creek) on the UEFI
+; framebuffer (0x5C000000, 1080x2400). Based on the Microsoft KMDOD sample (MS-PL).
+; Root-enumerated; takes the POST framebuffer over from BasicDisplay through
+; DxgkCbAcquirePostDisplayOwnership (if that fails the driver does not start and
+; BasicDisplay keeps the screen).
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Display
+ClassGuid   = {4d36e968-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+CatalogFile = CreekDisplay.cat
+DriverVer   = ; set by stampinf
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 12
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+CreekDisplay.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NT$ARCH$.10.0...16299
+
+[Standard.NT$ARCH$.10.0...16299]
+%DeviceDesc% = CreekDisplay_Inst, Root\CreekDisplay
+
+[CreekDisplay_Inst]
+FeatureScore = F9
+CopyFiles = CreekDisplay_Files
+
+[CreekDisplay_Files]
+CreekDisplay.sys
+
+[CreekDisplay_Inst.Services]
+AddService = CreekDisplay, 0x00000002, CreekDisplay_Service, CreekDisplay_EventLog
+
+[CreekDisplay_Service]
+DisplayName   = %ServiceName%
+ServiceType   = 1               ; SERVICE_KERNEL_DRIVER
+StartType     = 3               ; SERVICE_DEMAND_START
+ErrorControl  = 0               ; SERVICE_ERROR_IGNORE
+ServiceBinary = %12%\CreekDisplay.sys
+
+[CreekDisplay_EventLog]
+AddReg = CreekDisplay_EventLog_AddReg
+
+[CreekDisplay_EventLog_AddReg]
+HKR,,EventMessageFile,0x00020000,"%%SystemRoot%%\System32\IoLogMsg.dll"
+HKR,,TypesSupported,0x00010001,7
+
+[Strings]
+ProviderName     = "creek-woa"
+ManufacturerName = "creek-woa"
+DiskName         = "CreekDisplay Installation Disk"
+DeviceDesc       = "Redmi Note 12 Display (creek)"
+ServiceName      = "CreekDisplay"

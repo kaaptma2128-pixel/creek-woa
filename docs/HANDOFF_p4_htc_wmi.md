@@ -1,15 +1,15 @@
-# Handoff: P4 WLAN data path (CE rings → HTC → HTT/WMI) in TopazModem (2026-10-01)
+# Handoff: P4 WLAN data path (CE rings → HTC → HTT/WMI) in CreekModem (2026-10-01)
 
-You are continuing the Windows 11 ARM64 port for the Redmi Note 12 4G (topaz/tapas, SM6225 "khaje").
+You are continuing the Windows 11 ARM64 port for the Redmi Note 12 4G (creek/tapas, SM6225 "khaje").
 Read `docs/P4_wlan_datapath.md`, `docs/RESEARCH_wifi.md`, and `docs/AGENT_BRIEF_drivers.md` first.
 Everything up to and including the hard SMMU problem is **done and verified on the phone**; your job
 is the copy-engine data path on top.
 
-## What already works (TopazModem v0.7, driver `drivers/TopazModem`, branch `display`)
+## What already works (CreekModem v0.7, driver `drivers/CreekModem`, branch `display`)
 The driver boots the modem (TrustZone PAS), serves pd-mapper/tftp/rmtfs, and the WLAN firmware
 reaches **FW_READY**; then it sends QMI **WLAN_CFG** + **WLAN_MODE=mission** (both OK) and opens an
 **identity SMMU context bank** for the WLAN stream so the hardware can reach host memory. Verified log:
-`docs/logs/TopazModem-v0.7.log`. Key facts for you:
+`docs/logs/CreekModem-v0.7.log`. Key facts for you:
 - WCN3990, target_64bit + shadow_reg_support + rri_on_ddr. chip_id 0x4130, board bdwlan.bin.
 - CE register block: physical `0xC800000 + 0x240000`, CE n at `+0x1000*n`; wrapper at `+0xC000`.
   Offsets (ath10k wcn3990_ce_regs): sr_base lo/hi 0x0/0x4, sr_size 0x8, dr_base lo/hi 0xC/0x10,
@@ -56,12 +56,12 @@ files `ce.c`/`htc.c` (or extend `wlanprobe.c`) and call them after the `WLAN ON 
    This is the longest part — plan several iterations.
 
 ## Build / deploy / test loop (you cannot touch the phone directly)
-- CI builds on push to `display`: `.github/workflows/build.yml` already includes TopazModem. After
-  push, `gh run watch <id>`, then `gh run download <id> -n TopazModem-arm64`.
+- CI builds on push to `display`: `.github/workflows/build.yml` already includes CreekModem. After
+  push, `gh run watch <id>`, then `gh run download <id> -n CreekModem-arm64`.
 - The **user** runs it on the phone. Deploy by copying the artifact + firmware to the exFAT flash at
-  `/Volumes/Образы/topaz-woa/TopazModem/` with `tools/deploy/install-modem.cmd` as `install.cmd`
+  `/Volumes/Образы/creek-woa/CreekModem/` with `tools/deploy/install-modem.cmd` as `install.cmd`
   (firmware tree is staged on s8build `~/work/wifi/winfw/fw`, already on the flash). The user runs
-  `install.cmd`, then `copy-log.cmd`, and brings back `C:\TopazModem.log`. Ask the user to do this and
+  `install.cmd`, then `copy-log.cmd`, and brings back `C:\CreekModem.log`. Ask the user to do this and
   wait for the log; do not claim anything works until the log shows it.
 - Bump `TOPAZ_MODEM_VERSION` in `driver.c` each build; save each returned log to `docs/logs/`.
 

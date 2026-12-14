@@ -2,7 +2,7 @@
 
 ## ntdevlabs/exynos9810-woa (NTDEV) — WinRE-look boot menu
 
-The touch boot menu of the UEFI (`uefi/TopazOtgDxe/WinRe.c`, bitmaps from `uefi/winre/mkwinre.py`)
+The touch boot menu of the UEFI (`uefi/CreekOtgDxe/WinRe.c`, bitmaps from `uefi/winre/mkwinre.py`)
 copies the Windows-Recovery-Environment look of **NTDEV's**
 [exynos9810-woa](https://github.com/ntdevlabs/exynos9810-woa) (`tools/twrp-winre`,
 commit `6e2cacf15f6b99b198ed12ad242da69eb2259bac`):
@@ -28,5 +28,5 @@ No Segoe UI or other Microsoft font files are used.
 ## Mu-Silicium (Project Silicium)
 
 The UEFI is built from [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium);
-`uefi/TopazBootGraphicsLib` is based on MsGraphicsPkg BootGraphicsLib (Microsoft, Intel,
+`uefi/CreekBootGraphicsLib` is based on MsGraphicsPkg BootGraphicsLib (Microsoft, Intel,
 BSD-2-Clause-Patent).

@@ -1,4 +1,4 @@
-// kstest: talk KS directly to the TopazSpeaker filter (\\?\root#media#0000#{audio}\speaker0):
+// kstest: talk KS directly to the CreekSpeaker filter (\\?\root#media#0000#{audio}\speaker0):
 // pin count / data flow / communication / data ranges, data intersection and pin creation with
 // 48 kHz 16-bit stereo. Prints every step (ACX endpoint bring-up check).
 // usage: kstest [filter path]

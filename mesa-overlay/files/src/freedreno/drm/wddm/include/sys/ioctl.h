@@ -1,4 +1,4 @@
-/* ioctl() for libsync.h on Windows: there are no fence fds, always fails (TopazGpu shim). */
+/* ioctl() for libsync.h on Windows: there are no fence fds, always fails (CreekGpu shim). */
 #ifndef _TOPAZGPU_SYS_IOCTL_H_
 #define _TOPAZGPU_SYS_IOCTL_H_
 #include "sys/ioccom.h"

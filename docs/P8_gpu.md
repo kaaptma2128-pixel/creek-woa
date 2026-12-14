@@ -1,10 +1,10 @@
 # P8: GPU (Adreno 610) for Windows — research and plan (2026-10-01)
 
 ## Why
-Without a render driver Windows composes on the CPU: `TopazDisplay` is display-only (KMDOD), so DWM
+Without a render driver Windows composes on the CPU: `CreekDisplay` is display-only (KMDOD), so DWM
 and every D3D app run on WARP. Measured over SSH: `dwm` ~0.7 core at idle UI; a Flutter app with blur
 (FlClash) drops the whole screen to ~2 fps while its window is open; Windows animations and
-transparency are choppy. The CPU part is done (TopazCpu: gold cluster 300 → 2803 MHz); smooth
+transparency are choppy. The CPU part is done (CreekCpu: gold cluster 300 → 2803 MHz); smooth
 animations need the GPU.
 
 ## Path 1 (Qualcomm's Windows driver) — rejected
@@ -24,12 +24,12 @@ animations need the GPU.
 ## Path 2 (own driver on Mesa freedreno) — chosen
 | Stage | What | Cost |
 |---|---|---|
-| G1 | "GPU alive": KMDF test driver `TopazGpu` — clocks/GDSC on, GPU SMMU identity bank, zap shader via TZ PAS, SQE microcode, ring buffer, CP_ME_INIT, CP_MEM_WRITE test, IRQ | ~1 day |
-| G2 | WDDM **render-only** KMD (TopazDisplay stays the display-only adapter; Windows copies frames across adapters): allocations in system RAM, GPU VA = PA (identity SMMU; buffers below 4 GB phys: A610 has `ADRENO_QUIRK_4GB_VA`), DxgkDdiSubmitCommand → ring, IRQ → fences, reset on hang | days |
+| G1 | "GPU alive": KMDF test driver `CreekGpu` — clocks/GDSC on, GPU SMMU identity bank, zap shader via TZ PAS, SQE microcode, ring buffer, CP_ME_INIT, CP_MEM_WRITE test, IRQ | ~1 day |
+| G2 | WDDM **render-only** KMD (CreekDisplay stays the display-only adapter; Windows copies frames across adapters): allocations in system RAM, GPU VA = PA (identity SMMU; buffers below 4 GB phys: A610 has `ADRENO_QUIRK_4GB_VA`), DxgkDdiSubmitCommand → ring, IRQ → fences, reset on hang | days |
 | G3 | UMD: Mesa `src/gallium/frontends/d3d10umd` (D3D10 DDI, used by VMware's Windows driver with svga) + freedreno gallium (A610 is upstream) + a new freedreno winsys over WDDM callbacks (pfnAllocateCb / pfnRenderCb / escapes) instead of msm DRM ioctls; Mesa built for Windows ARM64 in CI | days–weeks |
 | G4 | DWM on the GPU, then tuning (UBWC, GMEM, clocks/CX vote via RPM) | — |
 
-## Hardware facts (stock DT `s8build ~/work/topaz/backup/fdt.dts` + mainline `sm6115.dtsi`)
+## Hardware facts (stock DT `s8build ~/work/creek/backup/fdt.dts` + mainline `sm6115.dtsi`)
 - GPU `qcom,kgsl-3d0@5900000`: regs 0x5900000 (0x90000) + cx_dbgc 0x5961000 (0x800); IRQ SPI 0xB1
   (177) level high → GSIV 209; chipid **0x06010001** "Adreno610v2"; nvmem speed_bin/gaming_bin;
   initial pwrlevel 6; DDR bus table; `vdd-supply` = gpu_gx_gdsc, `vddcx-supply` = gpu_cx_gdsc.
@@ -55,7 +55,7 @@ animations need the GPU.
   `.b00` 148, `.b01` 6712, `.b02` 2096, `a610_zap.elf` 14384, vendor `a630_sqe.fw` 32504 B (md5
   b0f92bf1…; differs from linux-firmware's 34188 B — use the vendor one first, it is what KGSL ran).
 
-## Linux reference (s8build `~/work/topaz/linux/drivers/gpu/drm/msm/adreno/`)
+## Linux reference (s8build `~/work/creek/linux/drivers/gpu/drm/msm/adreno/`)
 - `a6xx_catalog.c:683` A610 entry: SQE a630_sqe.fw, zap a610_zap.mdt, gmem 128K+4K, quirk 4GB_VA,
   hwcg `a612_hwcg`, protect `a630_protect`, gbif_cx `a640_gbif`, gmu_cgc_mode 0x00020202,
   prim_fifo_threshold 0x00080000, funcs `a6xx_gmuwrapper_funcs`.
@@ -69,15 +69,15 @@ animations need the GPU.
    clocks, PLL0 configured + locked, GX_GFX3D RCG at a low frequency, GX GDSC on. Verify GDSC
    PWR_ON status bits before touching 0x5900000 — **reading GPU registers with clocks or GDSC off
    hangs the bus** (same trap as the WLAN CE registers before WLAN_MODE).
-2. GPU SMMU 0x59a0000: identity context bank (as TopazModem v0.7 did for the apps SMMU: clone a UEFI
+2. GPU SMMU 0x59a0000: identity context bank (as CreekModem v0.7 did for the apps SMMU: clone a UEFI
    bank, SCTLR M=0, S2CR type 0 → bank) for the GPU stream ids.
-3. Zap: copy `a610_zap.*` to `C:\topaz\fw\image\`, TZ PAS init/mem-setup/auth-and-reset with id 13
-   (TopazModem `ModemPas.c` has the SCM calls), region 0x55B15000.
+3. Zap: copy `a610_zap.*` to `C:\creek\fw\image\`, TZ PAS init/mem-setup/auth-and-reset with id 13
+   (CreekModem `ModemPas.c` has the SCM calls), region 0x55B15000.
 4. `hw_init` register list for A610, CP protect, UBWC config; SQE into a 4 KB-aligned buffer below
    4 GB → CP_SQE_INSTR_BASE; 32 KB ring → CP_RB_BASE / CP_RB_CNTL / CP_RB_RPTR_ADDR; CP_SQE_CNTL = 1;
    CP_ME_INIT (a6xx_cp_init); CP_SET_SECURE_MODE 0 (needs the zap); wait RPTR == WPTR.
 5. Test: CP_MEM_WRITE magic → read back from RAM; CP_EVENT_WRITE + RBBM IRQ mask → see SPI 177.
-   Log `C:\TopazGpu.log`; deploy over SSH like TopazCpu.
+   Log `C:\CreekGpu.log`; deploy over SSH like CreekCpu.
 
 ## Risks
 - GPU CC PLL programming (alpha PLL config from gpucc-sm6115.c) and the CX level for the chosen clock.
@@ -86,19 +86,19 @@ animations need the GPU.
 - Mesa on Windows ARM64: d3d10umd is maintained for VMware; freedreno has never run on Windows.
 
 ## Results
-- **TopazGpu v0.1** (2026-10-01, installed over SSH): the bootloader leaves the GPU **fully off** —
+- **CreekGpu v0.1** (2026-10-01, installed over SSH): the bootloader leaves the GPU **fully off** —
   GPU_CX_GDSC and GPU_GX_GDSC = 0x00222001 (SW_COLLAPSE, no PWR_ON), CX GDS HW ctrl 0x1540 =
   0x00005ff4, GPU CC PLL0/PLL1 mode 0 (unconfigured), gx_gfx3d / gmu RCGs root off, all GPU CC
   branches CLK_OFF (cxo/ahb/gx_cxo enable bits set but off), GCC: gpu_cfg_ahb running, memnoc_gfx
   enabled but off, snoc_dvm/iref/throttle off, vote 0x79004 = 0x00c05d5b (GPU GPLL0 bit 15 not set).
-- **TopazGpu v0.2** (fe1f7be): one-shot power-up (`C:\topaz\gpu.on`): GCC GPLL0 vote + bimc_gpu_axi /
+- **CreekGpu v0.2** (fe1f7be): one-shot power-up (`C:\creek\gpu.on`): GCC GPLL0 vote + bimc_gpu_axi /
   memnoc_gfx / snoc_dvm branches → gpucc cxo/ahb → CX GDSC (poll 0x1540 bit31) → gmu RCG 200 MHz
   (GPLL0/3) + cx_gmu + smmu vote → GX GDSC (BCR 0x1008 pulse, clamp 0x1508 release, poll 0x100c
   bit31) → gx_gfx3d RCG 300 MHz (GPLL0/2) + branch (force mem core/periph) → read RBBM_STATUS,
   CP_HW_FAULT, CP_ALWAYS_ON_COUNTER (should tick ~19.2 MHz). Powers down on device stop.
-- **TopazGpu v0.2** (2026-10-01): CX GDSC came up (PWR_ON), but the GPU CC cxo/ahb branches were
+- **CreekGpu v0.2** (2026-10-01): CX GDSC came up (PWR_ON), but the GPU CC cxo/ahb branches were
   polled before it and stayed off → abort. They live in the CX domain.
-- **TopazGpu v0.3 (2026-10-02): GPU POWERED AND RESPONDING.** Order: GCC GPLL0 vote (0x79004 bit 15)
+- **CreekGpu v0.3 (2026-10-02): GPU POWERED AND RESPONDING.** Order: GCC GPLL0 vote (0x79004 bit 15)
   + bimc_gpu_axi → CX GDSC (0x106c, status 0x1540 = 0x80001fe0) → gpucc cxo/ahb running → gmu RCG
   GPLL0/3 (cfg 0x505) + cx_gmu + smmu vote running → GX GDSC (BCR pulse, clamp release, 0x100c =
   0xf8222000 PWR_ON) → gx_gfx3d RCG GPLL0/2 = 300 MHz (cfg 0x503) + branch (0x6221) running. GPU reads:
@@ -107,20 +107,20 @@ animations need the GPU.
   does not poll them) — check once the CP touches memory.
 - Next (v0.4): GPU SMMU 0x59a0000 state dump (read only), then identity bank; zap via PAS 13; SQE;
   ring; CP_ME_INIT; CP_MEM_WRITE test.
-- **TopazGpu v0.4** (2026-10-02): GPU SMMU 0x59a0000 = SMMU-500, sCR0 0x00240406 (CLIENTPD 0,
+- **CreekGpu v0.4** (2026-10-02): GPU SMMU 0x59a0000 = SMMU-500, sCR0 0x00240406 (CLIENTPD 0,
   USFCFG 1 → unmatched streams fault), ID0 0x4c017e04 / ID1 0x20000005 / ID2 0x00005511: **4 SMRs, 5
   context banks**, 4 KB pages × 8 (CB space at +0x8000). All SMRs invalid, S2CRs type 2 (fault), CB
   registers hold reset garbage → nothing configured; we own it (GPU SIDs: mainline `<&adreno_smmu 0 1>`
   = SID 0 mask 1). Zap: init_image 0/0, but mem_setup(0x55B15000, 0x830) → 0xffcfffba and
   auth_and_reset → 0xffcfffbc.
-- **TopazGpu v0.5: ZAP SHADER ACCEPTED BY TZ.** Fix = mem_setup size aligned to 4 KB like Linux
+- **CreekGpu v0.5: ZAP SHADER ACCEPTED BY TZ.** Fix = mem_setup size aligned to 4 KB like Linux
   mdt_loader (`max_addr = ALIGN(paddr + memsz, SZ_4K)` → 0x1000). Sequence: PAS shutdown(13) →
   init_image(13, PA of the whole .mdt, 6860 B) → mem_setup(13, 0x55B15000, 0x1000) → copy
   a610_zap.b02 to 0x55B15000 → auth_and_reset(13): all 0/0.
 
 ## G1 v0.6 plan (CP start) — everything needed, collected from Linux
 Order (Linux a6xx `hw_init` + `a6xx_cp_init`; zap is already loaded by v0.5 code before this):
-1. GPU SMMU 0x59a0000 identity bank (as TopazModem `SmmuWlanMap`): CB0 page at +0x8000 (4 KB pages
+1. GPU SMMU 0x59a0000 identity bank (as CreekModem `SmmuWlanMap`): CB0 page at +0x8000 (4 KB pages
    × 8): FSR(+0x58)=~0, TTBR0/TCR/TCR2/MAIR = 0, GR1 (+0x1000) CBA2R[0](+0x800)=1 (VA64), CBAR[0]=
    0x0001f000, SCTLR(+0x0)=0xE0 (M=0 → pass-through) last; S2CR0(+0xC00)=0 (type 0, cb 0), SMR0(+0x800)
    = (1<<31) | (1<<16) | 0 (SID 0 mask 1). GPU addresses = physical; keep buffers below 4 GB
@@ -150,7 +150,7 @@ Order (Linux a6xx `hw_init` + `a6xx_cp_init`; zap is already loaded by v0.5 code
 7. On a timeout log RBBM_STATUS 0x210, RBBM_INT_0_STATUS 0x201, CP_HW_FAULT 0x821, RPTR/WPTR, SMMU
    CB0 FSR/FAR (+0x58/+0x60) — a GPU memory access through the SMMU would show up there.
 
-## G1 DONE — TopazGpu v0.6 (2026-10-02, commit ce2b611): the GPU executes commands
+## G1 DONE — CreekGpu v0.6 (2026-10-02, commit ce2b611): the GPU executes commands
 ```
 SMMU: SMR0 80010000 S2CR0 00000000 CBAR0 0001f000 CBA2R0 00000001 CB0 SCTLR 000000e0
 SQE started: RBBM_STATUS 00c00015 CP_HW_FAULT 00000000 rptr 0
@@ -164,7 +164,7 @@ test buffer: c0ffee00 (0xC0FFEE00 = the GPU wrote to memory)
   vendor SQE (32500 B after dropping the first dword) + 32 KB ring with NO_UPDATE + CP_ME_INIT +
   CP_SET_SECURE_MODE 0 + CP_MEM_WRITE: all work. GPU addresses = physical (buffers < 4 GB,
   MmNonCached contiguous).
-- Everything is still one-shot via `C:\topaz\gpu.on`; the device stop path stops the SQE, powers
+- Everything is still one-shot via `C:\creek\gpu.on`; the device stop path stops the SQE, powers
   the GPU down and frees the buffers.
 
 ## Next (G1.5 → G2)
@@ -172,7 +172,7 @@ test buffer: c0ffee00 (0xC0FFEE00 = the GPU wrote to memory)
   a real draw/blit from a freedreno-generated command stream (e.g. CP_BLIT / 2D clear into a buffer,
   then copy to the framebuffer at 0x5C000000) to prove rendering, HWCG + CP protect + UBWC from Linux.
 - G2: WDDM render-only KMD (DXGKDDI for allocation, submit, fences on the ring above, IRQ, reset),
-  TopazDisplay stays the display-only adapter.
+  CreekDisplay stays the display-only adapter.
 - G3: Mesa d3d10umd + freedreno + WDDM winsys built for Windows ARM64 in CI.
 
 ## G2/G3 architecture (decided 2026-10-02)
@@ -186,13 +186,13 @@ list + patch list) / Escape / QueryAdapterInfo. With it **DWM works** (glitches 
 needs PIPE_QUERY_TIMESTAMP_DISJOINT). KMD: WDDM 1.3, one **aperture segment** (GPU reaches system
 pages through a GPU-side mapping programmed from DxgkDdiBuildPagingBuffer), paging buffer in
 segment 1, preemption disabled system-wide.
-- Our version: **KMD** = viogpu3d structure with virtio replaced by the TopazGpu G1 code (power,
+- Our version: **KMD** = viogpu3d structure with virtio replaced by the CreekGpu G1 code (power,
   zap, SQE, ring) + aperture mapping = **real SMMU stage-1 page tables** in CB0 (ARMv8 LPAE, 4 KB
   granule, TTBR0) instead of the identity bank + display = the fixed 1080×2400 framebuffer at
-  0x5C000000 (replaces TopazDisplay; one adapter does render + scanout). **UMD** = Mesa 25.3.0 (last
+  0x5C000000 (replaces CreekDisplay; one adapter does render + scanout). **UMD** = Mesa 25.3.0 (last
   release with d3d10umd; removed on main) + freedreno gallium (A610 = GPUId(610) in
   freedreno_devices.py) + a new **WDDM backend for src/freedreno/drm** modelled on
-  virgl_gdi_winsys.c, built for Windows ARM64 in CI (meson, d3d10 dll name e.g. `topazgpu_d3d10`).
+  virgl_gdi_winsys.c, built for Windows ARM64 in CI (meson, d3d10 dll name e.g. `creekgpu_d3d10`).
 - Local sources (Mac): `~/work-gpu/mesa` (25.3.0 sparse), `~/work-gpu/mesa-viogpu`,
   `~/work-gpu/viogpu-kmd`. s8build `~/work/gpu/` has firmware + vendor image.
 
@@ -216,39 +216,39 @@ objects hold raw iovas written by the CPU), which WDDM 1.x patch lists cannot pr
 
 ### WDDM plan in safe steps (decided 2026-10-02)
 UMD side (mesa-overlay): freedreno's msm backend runs unchanged on a **libdrm shim over
-DxgkDdiEscape** (`src/freedreno/drm/wddm/fd_wddm.c`, protocol `topazgpu_escape.h`: one escape = one
+DxgkDdiEscape** (`src/freedreno/drm/wddm/fd_wddm.c`, protocol `creekgpu_escape.h`: one escape = one
 msm DRM ioctl with the Linux structs; extra VERSION / MMAP / MUNMAP). Sharing/present (later):
 shared + display-target resources also get a WDDM allocation whose private data carries the global
 BO name (KMD fills it in DxgkDdiGetStandardAllocationDriverData for runtime-created primaries);
 `flush_frontbuffer` → gdikmt present (pfnPresentCb) like virgl_gdi_winsys.
-- **Step A** — `TopazGpuW` (new WDDM KMD) installed as a **render-only second adapter**
-  (no VidPN sources; TopazDisplay keeps the screen, so a broken build cannot black out the desktop;
-  SSH is the safety net). KMD = GPU bring-up from TopazGpu G1 + SMMU LPAE page tables + the msm
+- **Step A** — `CreekGpuW` (new WDDM KMD) installed as a **render-only second adapter**
+  (no VidPN sources; CreekDisplay keeps the screen, so a broken build cannot black out the desktop;
+  SSH is the safety net). KMD = GPU bring-up from CreekGpu G1 + SMMU LPAE page tables + the msm
   ioctls (VERSION, GET_PARAM, GEM_NEW/INFO/CLOSE/FLINK/OPEN, MMAP/MUNMAP into the calling process,
   GEM_CPU_PREP, GEM_MADVISE, SUBMITQUEUE_NEW/CLOSE/QUERY, GEM_SUBMIT → CP_INDIRECT_BUFFER on the
   kernel ring + fence, WAIT_FENCE). Tested with a small user-mode tool calling D3DKMTEscape (GEM_NEW
   → MMAP → write a CP_MEM_WRITE IB → SUBMIT → WAIT_FENCE → check).
-- **Step B** — Mesa UMD (`topazgpu_d3d10.dll`) on that adapter: a D3D11 test app (FL 10.0/10.1)
+- **Step B** — Mesa UMD (`creekgpu_d3d10.dll`) on that adapter: a D3D11 test app (FL 10.0/10.1)
   picks the adapter explicitly, renders into a texture, reads it back.
-- **Step C** — make TopazGpuW the display adapter too (VidPN: one 1080×2400 mode, primary scanout
+- **Step C** — make CreekGpuW the display adapter too (VidPN: one 1080×2400 mode, primary scanout
   by copying the primary allocation into the framebuffer 0x5C000000, later a GPU blit) and let DWM
   move onto the GPU (viogpu3d proved DWM works on d3d10umd).
 
-### TopazGpuW install notes (2026-10-02)
-- TopazDisplay is TDR-disabled (System event 4113 "stopped responding and was disabled") on **every
+### CreekGpuW install notes (2026-10-02)
+- CreekDisplay is TDR-disabled (System event 4113 "stopped responding and was disabled") on **every
   boot** since its first install (events back to the 2022 clock) — pre-existing, not caused by
-  TopazGpuW; the screen keeps working. Hot-adding a display-class device also triggers it.
+  CreekGpuW; the screen keeps working. Hot-adding a display-class device also triggers it.
 - v0.1/v0.2 (child DDIs set, no VidPN DDIs): Dxgkrnl calls StartDevice then StopDevice at once, no
   QueryAdapterInfo. v0.3 (all display DDIs NULL): DxgkInitialize → c0000059. v0.4: the full DDI set
   with 0 sources (docs: "implement all DDIs ... but report 0 VidPN sources/targets").
 - A driver update of a WDDM KMD needs a reboot (CM_PROB_NEED_RESTART), ask the user first.
 - **Root cause of the StartDevice → StopDevice loop** (DxgKrnl ETW trace: `logman start dxtrace -p
-  Microsoft-Windows-DxgKrnl 0xFFFFFFFFFFFFFFFF 5 -o C:\topaz\dx.etl -ets`, restart the device,
+  Microsoft-Windows-DxgKrnl 0xFFFFFFFFFFFFFFFF 5 -o C:\creek\dx.etl -ets`, restart the device,
   `logman stop`, `tracerpt -of XML`): "Adapter StartDevice has completed with status" 0xC0000034
   (OBJECT_NAME_NOT_FOUND) right after DpiReportAdapter → Dxgkrnl needs the UMD registry values
   (UserModeDriverName etc.) for a rendering adapter. v0.6 adds them in the INF. (LogConfigOverride
   IRQ in the INF was not applied to the root device: no LogConf key.)
-- Note: when the phone's screen locks it sleeps and Wi-Fi (TopazWifi) pauses → SSH times out until
+- Note: when the phone's screen locks it sleeps and Wi-Fi (CreekWifi) pauses → SSH times out until
   the user unlocks.
 - **v0.6/v0.7 (2026-10-02): the adapter STARTS** (UMD registry values fixed the c0000034; DRIVERCAPS
   must accept the 552-byte WDDM 1.3 struct). Dxgkrnl then: QueryAdapterInfo DRIVERCAPS ok →
@@ -274,7 +274,7 @@ BO name (KMD fills it in DxgkDdiGetStandardAllocationDriverData for runtime-crea
   fine (StartDevice status 0; the 2 "paging buffers" are just Dxgkrnl mapping its paging-buffer
   allocations; processes try to open the missing UMD DLL). v0.12: KMUTEX instead of FAST_MUTEX.
 
-## STEP A DONE — TopazGpuW v0.16 (2026-10-02): user mode → WDDM KMD → GPU
+## STEP A DONE — CreekGpuW v0.16 (2026-10-02): user mode → WDDM KMD → GPU
 `tgputest` (D3DKMTEnumAdapters2 → our adapter by UMDRIVERPRIVATE magic → D3DKMTEscape msm ioctls):
 VERSION msm 1.9; GET_PARAM gpu_id 610, gmem 0x21000, chip 0x06010001, max_freq 300 MHz, gmem_base
 0x100000, VA 0x1000000+0xef000000; GEM_NEW ×2 + MMAP (user VAs), IB with CP_MEM_WRITE written by the
@@ -283,17 +283,17 @@ process, GEM_SUBMIT fence 1, WAIT_FENCE ok, **dst = 0xC0FFEE01**.
   power-cycle if a previous start left it on (v0.14); **identity SMMU** (v0.16, TGPU_IDENTITY=1):
   contiguous WC buffers below 4 GB, GPU VA = PA. The LPAE page-table path still faults on the first
   CP fetch (FSR 0x402 TF, FSYNR0 0x40 level 0, tables verified correct, also below 4 GB) — open item.
-- Next: Step B = Mesa UMD (topazgpu_d3d10.dll) on this adapter.
+- Next: Step B = Mesa UMD (creekgpu_d3d10.dll) on this adapter.
 
 ## STEP B progress (2026-10-02, Mesa UMD on the phone)
-- CI `mesa.yml` builds `topazgpu_d3d10.dll` (+ PDB, `-Ddebug=true`) since run 37006106960. Fixes:
+- CI `mesa.yml` builds `creekgpu_d3d10.dll` (+ PDB, `-Ddebug=true`) since run 37006106960. Fixes:
   renderonly stubs in d3d10_gdi.c (renderonly.c needs libdrm, we pass ro=NULL), non-inline
   `trace_framebuffer_state` (clang-cl emitted no body for the `inline` definition), static zlib
   (`-Dzlib:default_library=static`; with z-1.dll the UMD failed LoadLibrary with error 126).
-- Install: scp the DLL to `C:\Windows\System32\topazgpu_d3d10.dll` (INF already names it), run
-  `C:\topaz\stage\TopazGpuW\d3dtest.exe` (60 s timeout script `C:\topaz\run.ps1`).
+- Install: scp the DLL to `C:\Windows\System32\creekgpu_d3d10.dll` (INF already names it), run
+  `C:\creek\stage\CreekGpuW\d3dtest.exe` (60 s timeout script `C:\creek\run.ps1`).
 - d3dtest prints the crash stack (module+offset, unwound from the exception context). Symbolize:
-  `/opt/homebrew/opt/llvm/bin/llvm-symbolizer --obj=topazgpu_d3d10.dll --relative-address --inlines <off-4>`
+  `/opt/homebrew/opt/llvm/bin/llvm-symbolizer --obj=creekgpu_d3d10.dll --relative-address --inlines <off-4>`
   with the PDB from the same CI run next to the DLL.
 - First run: the UMD loads, freedreno talks to the KMD through escapes, then AV in
   `glsl_array_type` (fd6_context_create → fd_prog_init → tgsi_to_nir): the GLSL type singleton is
@@ -302,12 +302,12 @@ process, GEM_SUBMIT fence 1, WAIT_FENCE ok, **dst = 0xC0FFEE01**.
   returned EFAULT: freedreno's `VOID2U64/U642VOID` cast through `unsigned long` (32-bit on Windows)
   and truncated the bos/cmds user pointers → fixed with uintptr_t (built, not yet tested).
 - 15:49 the phone rebooted (Kernel-Power 41, cause unknown; a sound agent was also using the phone).
-  After it TopazGpuW refused to start: the hang guard was only cleared when Dxgkrnl completed a DMA
+  After it CreekGpuW refused to start: the hang guard was only cleared when Dxgkrnl completed a DMA
   buffer, which never happens on this render-only adapter → **v0.17 clears the guard after 60 s
   alive**. v0.17 also adds the rest of Linux a6xx hw_init for a610: UBWC NC_MODE regs
   (RB/TPL1/SP 0x9, UCHE_MODE 0x800000), CP_MEM_POOL_DBG_ADDR 47, perf counter setup.
-- To resume: delete `C:\topaz\gpuw.guard`, install v0.17 (WDDM update needs a reboot — ask the
-  user), copy the latest UMD DLL, run `tools/gputest/run-d3dtest.ps1` (copy to C:\topaz\run.ps1).
+- To resume: delete `C:\creek\gpuw.guard`, install v0.17 (WDDM update needs a reboot — ask the
+  user), copy the latest UMD DLL, run `tools/gputest/run-d3dtest.ps1` (copy to C:\creek\run.ps1).
 - v0.18/v0.19 (2026-10-02 18:xx): UMD opt-in (`TOPAZGPU_ENABLE`), KMD fail-fast "wedged" + hang
   dump. **BSOD 0xCE** while updating v0.17→v0.18: the guard thread slept inside the image and the
   update unloaded it → v0.19 signals/awaits it in StopDevice/Unload. Install rule: certutil the new
@@ -324,16 +324,16 @@ process, GEM_SUBMIT fence 1, WAIT_FENCE ok, **dst = 0xC0FFEE01**.
   v0.22 = v0.20 behaviour.
 - **Half-dead system after tests (19:25, and once before):** taskbar/explorer, "This PC", Task
   Manager, network, sshd hang while the desktop works. Cause (most likely): `devcon restart/update`
-  of TopazGpuW waits for DWM to release the adapter and holds the PnP lock meanwhile. Earlier a
+  of CreekGpuW waits for DWM to release the adapter and holds the PnP lock meanwhile. Earlier a
   disable only completed after killing dwm. → v0.25 recovers a wedged GPU inside the KMD on the next
   submit (power-cycle, zap, SMMU, CP; earlier fences marked complete); `t.ps1` no longer restarts the
   device. KMD updates still need a stop: run devcon in the background, kill dwm if it is stuck >10 s.
 - Tried without effect on the draw hang: linux-firmware SQE (34188 B, on the phone as
-  `C:\topaz\fw\gpu\a630_sqe.linux.fw`, vendor copy `a630_sqe.vendor.fw`; the active file is the linux
+  `C:\creek\fw\gpu\a630_sqe.linux.fw`, vendor copy `a630_sqe.vendor.fw`; the active file is the linux
   one), FD_MESA_DEBUG direct / nofp16 / sysmem / nolrz / noubwc. KGSL a6xx_start (LineageOS sm6150
   tree) matches our init. Markers (v0.23): hang inside the draw (CP_SCRATCH7 = before-draw marker),
   RBBM_STATUS 00e70585 = RB, CCU, LRZ, VPC, UCHE, SP, HLSQ busy; RAS/TSE/PC idle.
-- Next experiment (v0.24+): GMEM size override `C:\topaz\gpu.gmem` (hex) — CCU's sysmem cache is
+- Next experiment (v0.24+): GMEM size override `C:\creek\gpu.gmem` (hex) — CCU's sysmem cache is
   placed at the end of GMEM by Mesa; a smaller khaje GMEM would wedge RB/CCU.
 
 ## 3D HANG SOLVED (2026-10-02 evening): MSVC-ABI signed enum bitfields
@@ -360,7 +360,7 @@ process, GEM_SUBMIT fence 1, WAIT_FENCE ok, **dst = 0xC0FFEE01**.
   REGID4VTX was r63). DrawIndexed with BaseVertexLocation != 0 gets index+base (D3D: index) — TODO.
 - Known TODOs in the UMD: nested TGSI RET ignored; shader_info/glsl enum bitfields widened, other
   enum bitfields in gallium headers checked (values fit).
-Next = **step C**: TopazGpuW as the display adapter (VidPN, primary scanout copy to 0x5C000000) and
+Next = **step C**: CreekGpuW as the display adapter (VidPN, primary scanout copy to 0x5C000000) and
 DWM on the GPU; before that: present path (DxgkDdiPresent/flush_frontbuffer), lift the
 TOPAZGPU_ENABLE opt-in only when DWM-level apps work (test with a windowed D3D11 app first).
 
@@ -369,17 +369,17 @@ TOPAZGPU_ENABLE opt-in only when DWM-level apps work (test with a windowed D3D11
   buffers, **never called SubmitCommand**, TDR after 2 s → **bugcheck 0x116** (recovery failed).
 - Our UEFI DSDT now has `GPU0` (_HID TPZG0610, Memory32Fixed 0x5900000/0x90000, Interrupt GSIV 209,
   uefi/acpi/tapas-DSDT-xhci.dsl). Built from the s8build tree as
-  `~/work/win/uefi/Mu-topaz-v4-GPU0-RELEASE.img` (sha256 1da973fc…), **RAM-boot only**
-  (`fastboot boot`); boot_b = `~/work/topaz-poweroff.img` (verified by hashing PhysicalDrive4
+  `~/work/win/uefi/Mu-creek-v4-GPU0-RELEASE.img` (sha256 1da973fc…), **RAM-boot only**
+  (`fastboot boot`); boot_b = `~/work/creek-poweroff.img` (verified by hashing PhysicalDrive4
   partition 35 from Windows), not touched. Windows enumerates ACPI\TPZG0610\0 with both resources;
-  TopazGpuW.inf has the ACPI id; Root\TopazGpuW was removed (`devcon remove`, no DWM stall).
+  CreekGpuW.inf has the ACPI id; Root\CreekGpuW was removed (`devcon remove`, no DWM stall).
 - First start on the ACPI device: StartDevice OK (no c0000034 any more), 4× BuildPagingBuffer, still
   no SubmitCommand, then StopDevice → CM_PROB_FAILED_POST_START. **The screen went black** at that
   moment (BasicDisplay still OK, DWM restart did not help) → hard reboot. After the reboot Wi-Fi had
   no networks until one more normal reboot (modem).
 - Next: DxgKrnl ETW trace of the ACPI adapter start to see the post-start failure; make
   BuildPagingBuffer emit real (non-empty) DMA content; find out why VidSch never submits.
-  Note: after the flashed-UEFI reboot neither TopazGpuW instance exists (root removed, no GPU0).
+  Note: after the flashed-UEFI reboot neither CreekGpuW instance exists (root removed, no GPU0).
 - v0.26 ring logger (all IRQLs) + v0.27 HISTORYBUFFERPRECISION: still no SubmitCommand; the two
   paging buffers (MAP_APERTURE_SEGMENT, op 5) are empty and VidSch completes them by itself (ETW
   PacketType 2 completed, no timeout). Earlier "invalid NTSTATUS 0xC00000BB" came from QAI type 10.
@@ -390,63 +390,63 @@ TOPAZGPU_ENABLE opt-in only when DWM-level apps work (test with a windowed D3D11
   adapter" + StopDevice. An ACPI-enumerated display adapter is treated as the platform's integrated
   GPU that owns the panel; 0 VidPN sources is not accepted there (the root device was accepted as
   render-only). The first black screen = Windows starting to hand the panel over to it.
-- **Plan C2 (needed now):** TopazGpuW = full WDDM display+render adapter on ACPI\TPZG0610: VidPN
-  from TopazDisplay (bdd_dmm.cxx, one 1080x2400 XRGB8888 source/target, panel at 0x5C000000),
+- **Plan C2 (needed now):** CreekGpuW = full WDDM display+render adapter on ACPI\TPZG0610: VidPN
+  from CreekDisplay (bdd_dmm.cxx, one 1080x2400 XRGB8888 source/target, panel at 0x5C000000),
   standard allocations (shared primary / shadow / staging via GetStandardAllocationDriverData),
   SetVidPnSourceAddress + Present/Blt (CPU copy to the framebuffer first), DMA completion through
   DxgkCbSynchronizeExecution (works now: real interrupt object), VSync from a 60 Hz timer through
   SynchronizeExecution(NotifyInterrupt CRTC_VSYNC), StopDeviceAndReleasePostDisplayOwnership /
   takeover from BasicDisplay. The ACPI adapter is left disabled (`devcon disable @ACPI\TPZG0610\0`)
-  until then; RAM-boot `Mu-topaz-v4-GPU0-RELEASE.img` for every test.
+  until then; RAM-boot `Mu-creek-v4-GPU0-RELEASE.img` for every test.
 
-- **C2 update after the brightness work (2026-10-02 23:10):** the phone now boots with TopazDisplay v0.6 (root KMDOD)
+- **C2 update after the brightness work (2026-10-02 23:10):** the phone now boots with CreekDisplay v0.6 (root KMDOD)
   as the only display adapter, BasicDisplay disabled by `ConfigFlags=1`, monitor `DISPLAY\TPZ6225` with
-  `BrightnessControl=1`. Consequences for C2: (1) the takeover is from TopazDisplay, not BasicDisplay — the ACPI
-  GPU adapter is a POST device, so dxgkrnl should prefer it, but TopazDisplay must not keep scanning out the same
+  `BrightnessControl=1`. Consequences for C2: (1) the takeover is from CreekDisplay, not BasicDisplay — the ACPI
+  GPU adapter is a POST device, so dxgkrnl should prefer it, but CreekDisplay must not keep scanning out the same
   framebuffer: disable it by registry (`ConfigFlags=1` on `ROOT\DISPLAY\0000`) for C2 boots, never hot; (2) the
-  brightness interface (`topaz_bl.cxx`) must move into TopazGpuW (QueryInterface GUID_DEVINTERFACE_BRIGHTNESS), and
+  brightness interface (`creek_bl.cxx`) must move into CreekGpuW (QueryInterface GUID_DEVINTERFACE_BRIGHTNESS), and
   as a POST adapter it may report the panel as D3DKMDT_VOT_INTERNAL; (3) recovery for a dead C2 boot = boot the
-  flashed UEFI (no GPU0 device) → TopazDisplay comes back on its own; if the logo freezes there, the recovery in
+  flashed UEFI (no GPU0 device) → CreekDisplay comes back on its own; if the logo freezes there, the recovery in
   NOTES_brightness.md SUMMARY.
 
-## Step C2 code (2026-10-02 night): TopazGpuW v0.28 = display adapter, TopazDisplay v0.8 yields
+## Step C2 code (2026-10-02 night): CreekGpuW v0.28 = display adapter, CreekDisplay v0.8 yields
 - Model taken from viogpu3d (github max8rr8/kvm-guest-drivers-windows branch viogpu3d, the KMD that
   the same Mesa d3d10umd/gdikmt branch was written for): one aperture segment, allocations with
   private data, MAP/UNMAP_APERTURE_SEGMENT handled inside BuildPagingBuffer, MMIO flips
   (FlipOnVSyncMmIo, MaxQueuedFlipOnVSync 1) and a 16.6 ms vsync reported as CRTC_VSYNC.
-- TopazGpuW v0.28: `disp.c` (POST framebuffer via DxgkCbAcquirePostDisplayOwnership, fallback
-  0x5C000000; 1 source/1 child INTERNAL + AlwaysConnected, `C:\topaz\gpuw.cfg` "<vot> <hpd>"
-  overrides; EDID like TopazDisplay; VidPN cofunc/commit; vsync timer DPC -> SynchronizeExecution
-  -> NotifyInterrupt; brightness interface (DCS 0x51 via DSI0 DMA, as topaz_bl.cxx);
+- CreekGpuW v0.28: `disp.c` (POST framebuffer via DxgkCbAcquirePostDisplayOwnership, fallback
+  0x5C000000; 1 source/1 child INTERNAL + AlwaysConnected, `C:\creek\gpuw.cfg` "<vot> <hpd>"
+  overrides; EDID like CreekDisplay; VidPN cofunc/commit; vsync timer DPC -> SynchronizeExecution
+  -> NotifyInterrupt; brightness interface (DCS 0x51 via DSI0 DMA, as creek_bl.cxx);
   StopDeviceAndReleasePostDisplayOwnership, SystemDisplayEnable/Write), `eng.c` (CPU engine: TG_CMD
   records in the DMA-buffer private data, SubmitCommand queues them, a passive thread executes
   blt/colorfill/paging fill and completes the fence; it also copies the scanned-out primary into
-  the framebuffer when SetVidPnSourceAddress changes it). Allocations: struct topazgpu_alloc in
-  the private data (`topazgpu_escape.h`): UMD allocations name a BO (pixels = BO kernel VA),
+  the framebuffer when SetVidPnSourceAddress changes it). Allocations: struct creekgpu_alloc in
+  the private data (`creekgpu_escape.h`): UMD allocations name a BO (pixels = BO kernel VA),
   standard ones (shared primary/shadow/staging/GDI) use VidMM's aperture backing mapped at
   MAP_APERTURE_SEGMENT. Non-empty DMA buffers (4 bytes) so VidSch really calls SubmitCommand.
   No preemption (PreemptionAware 0).
-- TopazDisplay v0.8: if HKLM\HARDWARE\ACPI\DSDT contains "TPZG0610" (RAM-booted GPU0 image) its
-  monitor is reported disconnected -> TopazGpuW alone owns the panel; flashed UEFI (no GPU0) =
-  unchanged. `C:\topaz\td.keep` disables the check. Verified: the flashed DSDT does not contain it.
+- CreekDisplay v0.8: if HKLM\HARDWARE\ACPI\DSDT contains "TPZG0610" (RAM-booted GPU0 image) its
+  monitor is reported disconnected -> CreekGpuW alone owns the panel; flashed UEFI (no GPU0) =
+  unchanged. `C:\creek\td.keep` disables the check. Verified: the flashed DSDT does not contain it.
 - Expected first result with the UMD still opt-in (TOPAZGPU_ENABLE): DWM cannot open our UMD; we
   will see whether it falls back to WARP + our Present/Blt path (staging surfaces) or fails.
-- Installed 23:34 (CI run 37061218051) by file swap: `C:\Windows\System32\drivers\TopazGpuW.sys` (v0.28)
-  and `TopazDisplay.sys` (v0.8), old files kept as `*.sys.old-233432` (both services load from
+- Installed 23:34 (CI run 37061218051) by file swap: `C:\Windows\System32\drivers\CreekGpuW.sys` (v0.28)
+  and `CreekDisplay.sys` (v0.8), old files kept as `*.sys.old-233432` (both services load from
   System32\drivers; the .sys files are embedded-signed, CI cert added to Root/TrustedPublisher).
-  `Enum\ACPI\TPZG0610\0` is enabled (ConfigFlags 0, service TopazGpuW). Rollback: rename the
+  `Enum\ACPI\TPZG0610\0` is enabled (ConfigFlags 0, service CreekGpuW). Rollback: rename the
   .old files back (from Windows over SSH, or offline from TWRP) and reboot.
-- Test boot: `fastboot boot ~/work/win/uefi/Mu-topaz-v4-GPU0-RELEASE.img` on s8build (sha256
-  1da973fc...), never flash. Then read C:\TopazGpuW.log, C:\TopazDisplay.log, boot ETW
-  `C:\topaz\boot.etl.001` (autologger TopazDxg) over SSH.
+- Test boot: `fastboot boot ~/work/win/uefi/Mu-creek-v4-GPU0-RELEASE.img` on s8build (sha256
+  1da973fc...), never flash. Then read C:\CreekGpuW.log, C:\CreekDisplay.log, boot ETW
+  `C:\creek\boot.etl.001` (autologger CreekDxg) over SSH.
 
 ### First C2 boot (2026-10-02 23:39, GPU0 image RAM-booted)
 - ACPI\TPZG0610\0 came up with problem 22 (disabled in an earlier session; ConfigFlags 0 in Enum did
   not reflect it) -> `pnputil /enable-device "ACPI\TPZG0610\0"` started it hot without trouble.
 - v0.28: DxgkCbAcquirePostDisplayOwnership returned the real GOP info (1080x2400 pitch 4320 fmt 22 pa
-  0x5C000000); StartDevice OK; INTERNAL child accepted -> monitor "Integrated Monitor (Topaz Panel)";
+  0x5C000000); StartDevice OK; INTERNAL child accepted -> monitor "Integrated Monitor (Creek Panel)";
   brightness interface queried and SetBrightness(100) done.
-- TopazDisplay v0.8 detected GPU0 and reported its monitor disconnected -> no desktop on it (good) but
+- CreekDisplay v0.8 detected GPU0 and reported its monitor disconnected -> no desktop on it (good) but
   also none on ours: the panel kept the boot logo.
 - Dxgkrnl looped "create shared primary 1080x2400 -> CommitVidPn with 0 paths -> visibility 0" and
   never paged the primary in (no MAP_APERTURE_SEGMENT for it). CCD from the user session
@@ -454,8 +454,8 @@ TOPAZGPU_ENABLE opt-in only when DWM-level apps work (test with a windowed D3D11
   TOPOLOGY_INTERNAL -> 1610, EXTEND -> 31) without any DDI reaching the driver.
 - Suspect: viogpu3d sets `MemoryManagementCaps.SectionBackedPrimary` - a primary in an aperture
   segment needs it. v0.29 sets it and logs IsSupportedVidPn/EnumCofunc/RecommendMonitorModes.
-- Tools on the phone: `C:\topaz\ccd.ps1` (QueryDisplayConfig/SetDisplayConfig, run as the console
-  user via the scheduled task TopazCcd, output C:\topaz\ccd.txt). DxgKrnl ETW gave no events in
+- Tools on the phone: `C:\creek\ccd.ps1` (QueryDisplayConfig/SetDisplayConfig, run as the console
+  user via the scheduled task CreekCcd, output C:\creek\ccd.txt). DxgKrnl ETW gave no events in
   this boot (session started fine, 0 events) - to check.
 
 ### v0.29 result (23:53, hot restart of ACPI\TPZG0610\0 worked, no PnP hang)
@@ -487,22 +487,22 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   keyboard icon, mouse cursor. So POST takeover + mode set + CPU present engine + scanout copy work.
   The rest stays black because dwm.exe crash-loops (dwmcore 0x8898008d): the UMD refuses DWM (opt-in)
   and CDD only presents dirty rects.
-- Mesa patch `mesa-overlay/patches/0002-topazgpu-wddm-present-shared.patch` (new
-  src/gallium/frontends/d3d10umd/topaz_wddm.cpp): resources with pPrimaryDesc / MISC_SHARED /
+- Mesa patch `mesa-overlay/patches/0002-creekgpu-wddm-present-shared.patch` (new
+  src/gallium/frontends/d3d10umd/creek_wddm.cpp): resources with pPrimaryDesc / MISC_SHARED /
   BIND_PRESENT are created linear and get a WDDM allocation (pfnAllocateCb, private data =
-  topazgpu_alloc with the BO flink name from resource_get_handle(SHARED)); Present = flush + fence wait
+  creekgpu_alloc with the BO flink name from resource_get_handle(SHARED)); Present = flush + fence wait
   + pfnPresentCb(hSrcAllocation) on a lazily created context; SetDisplayMode uses the allocation;
   RotateResourceIdentities rotates the allocation handles too; OpenResource imports the BO by name;
-  DestroyResource deallocates. Opt-in now also by the file `C:\topaz\umd.enable` (DWM has no env).
+  DestroyResource deallocates. Opt-in now also by the file `C:\creek\umd.enable` (DWM has no env).
 - KMD v0.32: GDI texture surfaces (standard GDISURFACE, type TEXTURE: window redirection bitmaps that
   CDD fills with Present blts) are backed by a KMD-created BO and the BO name is written back into the
   allocation private data, so DWM can open them as textures on the Adreno.
 - Known gaps: R8G8B8A8 sources are copied without R/B swap; GDI CPU-visible types still live in
   VidMM memory (not importable by the UMD); every present waits for the GPU (no async yet).
 
-### DWM on the UMD, first try (00:28, KMD still v0.31, UMD with patch 0002, C:\topaz\umd.enable)
-- dwm.exe now loads topazgpu_d3d10.dll and dies in it: 0xc0000409 = abort(). WER LocalDumps for
-  dwm.exe (C:\topaz\dumps, DumpType 1) + own ARM64 minidump stack scan (scratch md.py) + llvm-symbolizer
+### DWM on the UMD, first try (00:28, KMD still v0.31, UMD with patch 0002, C:\creek\umd.enable)
+- dwm.exe now loads creekgpu_d3d10.dll and dies in it: 0xc0000409 = abort(). WER LocalDumps for
+  dwm.exe (C:\creek\dumps, DumpType 1) + own ARM64 minidump stack scan (scratch md.py) + llvm-symbolizer
   with the CI PDB: Shader_tgsi_translate -> tgsi_to_nir "unknown TGSI opcode: SAMPLE" -> abort().
   d3d10umd translates SM4 sample instructions to TGSI SAMPLE/SAMPLE_B/_L/_C/_C_LZ/_D/_I (explicit SVIEW +
   SAMPLER registers) which tgsi_to_nir never supported - our step-B tests had no textures.
@@ -515,8 +515,8 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   textures[PIPE_MAX_SAMPLERS = 32] -> overflow. Fixed in 0002 (32 views). Dump tip: a dump written right
   after a DLL swap may still come from a process that loaded the old DLL - check the module
   timestamp in the WER event before symbolizing with the new PDB.
-- UMD file log: `C:\ProgramData\topaz\umd.log.enable` -> stderr/DebugPrintf of every UMD process in
-  `C:\ProgramData\topaz\umd-<pid>.log` (dir granted to Everyone, DWM runs as DWM-n); `umd.tgsi` also
+- UMD file log: `C:\ProgramData\creek\umd.log.enable` -> stderr/DebugPrintf of every UMD process in
+  `C:\ProgramData\creek\umd-<pid>.log` (dir granted to Everyone, DWM runs as DWM-n); `umd.tgsi` also
   dumps each translated shader. Helper flow (scratch umdloop.sh): install DLL, kill dwm, wait for the
   WER dump, symbolize pc/lr + stack scan with the CI PDB.
 - After the sampler fix DWM died differently each time (fd_bo_heap_alloc -> fd_bo_ref NULL in
@@ -553,8 +553,8 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   destination) -> pfnPresentCb returns E_FAIL (0x80004005) -> DWM drops the device and starts over
   (that is the ~350x loop). The KMD never saw a flip Present in the (count-limited) log, so Dxgkrnl
   rejects it before DxgkDdiPresent. Unknown why: to find with DxgKrnl ETW + v0.34 logging.
-- DxgKrnl ETW sessions were empty because the brightness-era autologger `TopazDxg` held the provider;
-  the autologger key is deleted now (02:20). Stopping it with `logman stop TopazDxg -ets` while DWM
+- DxgKrnl ETW sessions were empty because the brightness-era autologger `CreekDxg` held the provider;
+  the autologger key is deleted now (02:20). Stopping it with `logman stop CreekDxg -ets` while DWM
   looped froze the phone (user reset).
 - Ideas for the flip E_FAIL: (1) the flip goes through our own context (lazy pfnCreateContextCb), not
   the D3D device's; (2) DescribeAllocation reports fmt 21 for primaries while the mode is 22 (X8R8G8B8);
@@ -562,17 +562,17 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   are created linear in a BO and VidMM backing is ignored (SectionBackedPrimary). A fallback that
   avoids flips entirely: report DXGI_DDI_PRIMARY_DRIVER_FLAG_NO_SCANOUT in CreateResource for
   pPrimaryDesc so DXGI uses blt presents.
-- Phone state: normal boot (flashed UEFI) works with TopazDisplay v0.8 (ROOT\DISPLAY\0000 OK).
-  Staged for GPU0 boots: TopazGpuW v0.34 (.sys swapped), UMD with patch 0002 (System32), files
-  C:\topaz\umd.enable and C:\ProgramData\topaz\umd.log.enable (UMD log), WER LocalDumps for dwm.exe
-  (C:\topaz\dumps, DumpType 1), power timeouts 0 (powercfg). To make GPU0 boots show the CDD desktop
-  again without DWM-on-UMD: delete C:\topaz\umd.enable.
+- Phone state: normal boot (flashed UEFI) works with CreekDisplay v0.8 (ROOT\DISPLAY\0000 OK).
+  Staged for GPU0 boots: CreekGpuW v0.34 (.sys swapped), UMD with patch 0002 (System32), files
+  C:\creek\umd.enable and C:\ProgramData\creek\umd.log.enable (UMD log), WER LocalDumps for dwm.exe
+  (C:\creek\dumps, DumpType 1), power timeouts 0 (powercfg). To make GPU0 boots show the CDD desktop
+  again without DWM-on-UMD: delete C:\creek\umd.enable.
 - Next session: fastboot boot the GPU0 image, `logman create trace` DxgKrnl for a few seconds while
-  DWM loops, look for the Present failure; read C:\TopazGpuW.log (flip presents) and
-  C:\ProgramData\topaz\umd-<pid>.log.
+  DWM loops, look for the Present failure; read C:\CreekGpuW.log (flip presents) and
+  C:\ProgramData\creek\umd-<pid>.log.
 
 ### 08:46 boot (KMD v0.34): why DWM's flips fail
-- DxgKrnl ETW works after removing the TopazDxg autologger (`tools`: C:\topaz\tr4.ps1 = 4-6 s trace;
+- DxgKrnl ETW works after removing the CreekDxg autologger (`tools`: C:\creek\tr4.ps1 = 4-6 s trace;
   decode with Get-WinEvent -Path + task names from Get-WinEvent -ListProvider; event 494
   "AzureTriage" carries validation texts).
 - Per DWM cycle: "KMD should set a non-zero initial priority for allocations" (every allocation) and
@@ -587,7 +587,7 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   viogpu3d (and the phone has GraphicsDrivers\Scheduler EnablePreemption=0 like their setup).
 
 ### Flip failure SOLVED in theory (09:20): our own STATUS_GRAPHICS_INSUFFICIENT_DMA_BUFFER
-- Dwm-Core/DXGI/Direct3D11 ETW (C:\topaz\tr5.ps1): the D3D11 runtime journal (event 1820) says
+- Dwm-Core/DXGI/Direct3D11 ETW (C:\creek\tr5.ps1): the D3D11 runtime journal (event 1820) says
   "Present -1071775743" = 0xC01E0001 = STATUS_GRAPHICS_INSUFFICIENT_DMA_BUFFER (not ..._NOT_EXCLUSIVE_
   MODE_OWNER, that one is 0xC01E0000 - checked in the dxgkrnl disassembly on s8build ~/work/dxgre), and
   DxgKrnl ETW Present/win:Info carries the same status. TgPresent returned it for flips because Dxgkrnl
@@ -609,7 +609,7 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
 - Known limits / next: CPU copy of every flipped frame from write-combined BOs (slow; next: scan out
   the BO directly by programming the MDP SSPP address), present waits for the GPU fence, R/B order of
   RGBA primaries, Modern Standby (PDC watchdog 0x14F) untested/broken, preemption disabled
-  system-wide (GraphicsDrivers\Scheduler EnablePreemption=0), UMD still opt-in by C:\topaz\umd.enable,
+  system-wide (GraphicsDrivers\Scheduler EnablePreemption=0), UMD still opt-in by C:\creek\umd.enable,
   only RAM-boot UEFI has GPU0.
 
 ### After the milestone: user feedback + plan (09:40)
@@ -631,7 +631,7 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   than the one it presented (viogpu3d has the same code and "rendering glitches"). Patch 0002 adds
   fd_resource_rotate_storage() in freedreno_resource.c (rotates bo/valid/layout, invalidates batch
   cache + rebinds like the shadow swap, new seqno) and calls it after a flush; hAllocation follows its BO.
-- Experiments with C:\ProgramData\topaz\umd.env (Mesa env for DWM, read by the UMD): FD_MESA_DEBUG=sysmem
+- Experiments with C:\ProgramData\creek\umd.env (Mesa env for DWM, read by the UMD): FD_MESA_DEBUG=sysmem
   -> same stale regions (not GMEM). TOPAZ_NOROTATE=1 (no rotation, always the same buffer flipped) ->
   everything black except what DWM redraws in that frame (touch trail, selection), with gmem and with
   sysmem. Stale regions vanish when touched (DWM's touch feedback redraws them). No DXGI pfnBlt calls.
@@ -665,7 +665,7 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
 - v0.38: flips to BO-backed full-screen primaries write VIG0 SRC0_ADDR = BO PA (identity GPU mapping,
   contiguous, < 4 GB) and YSTRIDE0 = BO pitch (4352), then CTL0_FLUSH = VIG0 (bit 0) | CTL (bit 17);
   other primaries / stop / bugcheck screen / destroyed primary -> back to 0x5C000000 stride 4320 + CPU
-  copy. Kill switch C:\topaz\gpuw.nodirect. Direct mode is only enabled when VIG0 still holds the
+  copy. Kill switch C:\creek\gpuw.nodirect. Direct mode is only enabled when VIG0 still holds the
   POST framebuffer address/stride at start.
 - 10:22 the taskbar hung once; restarting explorer.exe fixed it.
 
@@ -696,13 +696,13 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
 
 ## STATE AT STOP (2026-10-03 ~11:15) - read this first when resuming
 ### Where we are
-- GPU0 RAM-boot (`fastboot boot ~/work/win/uefi/Mu-topaz-v4-GPU0-RELEASE.img` on s8build): Windows desktop
-  composed by DWM on the Adreno 610 through Mesa d3d10umd+freedreno, TopazGpuW v0.40 on the phone
-  (System32\drivers\TopazGpuW.sys), direct MDP scanout (VIG0 SRC0_ADDR = BO PA, flip done when the CTL
+- GPU0 RAM-boot (`fastboot boot ~/work/win/uefi/Mu-creek-v4-GPU0-RELEASE.img` on s8build): Windows desktop
+  composed by DWM on the Adreno 610 through Mesa d3d10umd+freedreno, CreekGpuW v0.40 on the phone
+  (System32\drivers\CreekGpuW.sys), direct MDP scanout (VIG0 SRC0_ADDR = BO PA, flip done when the CTL
   flush bit clears), brightness slider through the GPU adapter, fps 13-60 (log "fps:" line), no rejected
   submits (512-IB limit). UMD = latest mesa.yml artifact (patch 0002 incl. storage rotation, umd.env,
-  TopazWddm* logging) in System32\topazgpu_d3d10.dll; C:\topaz\umd.enable, C:\ProgramData\topaz\umd.log.enable
-  present; umd.env = defaults. Normal (flashed) boot = TopazDisplay v0.8, unchanged.
+  CreekWddm* logging) in System32\creekgpu_d3d10.dll; C:\creek\umd.enable, C:\ProgramData\creek\umd.log.enable
+  present; umd.env = defaults. Normal (flashed) boot = CreekDisplay v0.8, unchanged.
 - Open symptoms: (1) stale regions (zoomed window-open animation frame, old window copy) until the area is
   redrawn; (2) 1-px dashed lines/arcs where DWM redraws small regions (touch circle, menu text, user
   avatar); (3) popup drop shadows clipped with a hard edge; portrait only; Modern Standby BSOD 0x14F
@@ -750,14 +750,14 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   next to SAMPLE in a few FS). So on this sample none of (a)/(b)/(c) triggers yet; more UI (text, popups
   with shadows, blur) is needed to catch them - the fixes are implemented anyway.
 - Mesa local tree: ~/work-mesa/mesa (max8rr8/mesa viogpu_win + overlay + 0001 + 0002 committed as "base").
-  New patch mesa-overlay/patches/0003-topazgpu-shader-fixes.patch (= `git diff -- src/gallium` on top of
+  New patch mesa-overlay/patches/0003-creekgpu-shader-fixes.patch (= `git diff -- src/gallium` on top of
   base; kept separate from 0002, applied in name order by mesa.yml). Switches (umd.env, `NAME=1`):
   - TOPAZ_SVSWZ: ttn_sample applies Src[1] resource swizzle to the sampled vec4.
   - TOPAZ_DEMOTE: KILL/KILL_IF -> nir_demote(_if) (helper lanes stay alive; this Mesa has no info.fs.uses_demote, uses_discard is set).
   - TOPAZ_SVINFO: SVIEWINFO -> nir_texop_txs (+ query_levels in .w) with texture_index = SVIEW index.
   - TOPAZ_POISON: after fd_resource_rotate_storage the next back buffer hResources[1] is cleared magenta.
 - 12:00 UMD from CI run 37108930901 (0001+0002+0003) installed without reboot (old DLL kept as
-  System32\topazgpu_d3d10.dll.old-<hhmmss>). Phase 1 experiment: umd.env = `TOPAZ_POISON=1` only (fixes off).
+  System32\creekgpu_d3d10.dll.old-<hhmmss>). Phase 1 experiment: umd.env = `TOPAZ_POISON=1` only (fixes off).
 - 12:10 POISON result (photos): everything magenta except the regions DWM redrew/copied that frame (explorer
   window body, a status-bar strip) - same picture as TOPAZ_NOROTATE with black. The log shows why the test is
   INVALID: DWM does NOT copy the whole undamaged area each frame (Presents #3->#4, #4->#5 have no
@@ -788,9 +788,9 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   produced correctly -> draw-side bug, not flip/copy/rotation/scissor-state. Next: log PS SRVs + copy boxes
   (DRAWLOG now prints t0..t2 texture ptr/size/format per draw, and the copy boxes) and compare with the
   stale rect.
-- 13:15 Decisive next experiment: TOPAZ_DRAWLOG=1 + trigger file C:\ProgramData\topaz\umd.dump -> at the next
+- 13:15 Decisive next experiment: TOPAZ_DRAWLOG=1 + trigger file C:\ProgramData\creek\umd.dump -> at the next
   Present dump the presented frame and the last 12 large (>=400x400) textures sampled as BMPs
-  (C:\ProgramData\topaz\umd-dump-<pid>-<n>-frame0/tex<i>.bmp). If the wallpaper texture itself contains the
+  (C:\ProgramData\creek\umd-dump-<pid>-<n>-frame0/tex<i>.bmp). If the wallpaper texture itself contains the
   blob -> memory aliasing / bad upload of the texture; if the texture is fine but the frame is not -> the
   draw sampling it is wrong.
 - 13:45 DUMP result (DWM pid 3552, after the user reproduced the bottom blob): the wallpaper texture
@@ -836,7 +836,7 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
 - 15:00 Dashed 1-px strokes: DWM copies the damage complement from the previous buffer every frame, often as 1-2 px
   strips (118x1, 2x115, 9x1 ...) exactly along damage edges where the strokes show. Experiment TOPAZ_COPYPATH=1:
   swapchain ResourceCopyRegion through util_resource_copy_region (CPU map/memcpy) instead of freedreno's blit.
-- Note (2026-10-03): the user's phone reports codename **tapas** (Redmi Note 12 4G without NFC); topaz is the NFC variant of the same SM6225 platform. Names in the repo stay "topaz".
+- Note (2026-10-03): the user's phone reports codename **tapas** (Redmi Note 12 4G without NFC); creek is the NFC variant of the same SM6225 platform. Names in the repo stay "creek".
 - 15:10 TOPAZ_COPYPATH=1 (CPU swapchain copies): strokes remain (thin vertical lines inside the window body,
   dashed horizontal scrollbar thumb) -> not the complement copies. FPS unchanged (29). Next experiment
   TOPAZ_UPDSYNC=1: ResourceUpdateSubresourceUP on textures without DISCARD_RANGE (freedreno then skips its
@@ -925,21 +925,21 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
 - 19:05 TOPAZ_SYNCMAP=3 (flush only before vertex-buffer NO_OVERWRITE maps): user sees no stale copies/shadow problems, only the bottom (and top) edge strokes -> the hazard is on the VERTEX ring. User: Chrome windows show no strokes, Explorer/mmc windows do (GDI/DirectComposition content composed by DWM).
 - 19:15 Frame dump with Explorer open: tab titles, address bar, file list TEXT missing. explorer.exe (pid 5192) had loaded the UMD at 10:45 = an old build without the day's fixes (each process keeps the DLL it loaded) -> explorer restarted; NOTE: after a UMD swap, restart explorer and other GPU apps too, not only dwm.
 - 19:25 After explorer was restarted on the current UMD it hung, then the phone switched off. RAM-booted GPU0 again:
-  explorer keeps crashing, FPS very low, and TopazWifi died (no SSH). Plan: normal boot (no GPU0, no UMD) to get
-  SSH back and collect explorer crash dumps / UMD logs. Safety switch added: C:\topaz\umd.dwmonly -> only dwm.exe
+  explorer keeps crashing, FPS very low, and CreekWifi died (no SSH). Plan: normal boot (no GPU0, no UMD) to get
+  SSH back and collect explorer crash dumps / UMD logs. Safety switch added: C:\creek\umd.dwmonly -> only dwm.exe
   opens the Adreno UMD, every other process fails OpenAdapter (D3D falls back).
-- 19:45 Recovery: TopazWifi did not start in the normal boot because its boot guard C:\topaz\wifi.boot survived
+- 19:45 Recovery: CreekWifi did not start in the normal boot because its boot guard C:\creek\wifi.boot survived
   a crash within the first 20 s of a boot (driver refuses to start while it exists). User deleted it by hand ->
-  Wi-Fi/SSH back. LESSON: after a crash during boot, check/delete C:\topaz\wifi.boot.
+  Wi-Fi/SSH back. LESSON: after a crash during boot, check/delete C:\creek\wifi.boot.
 - Post-mortem of the explorer problem (GPU0 session 15:27-15:38): WER AppHangB1 for explorer.exe, hang type
   0x8000000 (cross-process wait); no bugcheck (Event 41/6008 only = hard hang / power-off, no dump). KMD log:
   no rejected/failed submits, no GEM_NEW failures, many "device gone" lines (processes recreating devices),
   ~550 BOs / 296 MB peak. UMD logs show nothing fatal. Cause not identified yet.
-- Installed for the next GPU0 boot: UMD with C:\topaz\umd.dwmonly (present) -> only dwm.exe uses the Adreno UMD,
+- Installed for the next GPU0 boot: UMD with C:\creek\umd.dwmonly (present) -> only dwm.exe uses the Adreno UMD,
   explorer & apps fall back to the Microsoft renderer. umd.env = defaults.
 - 19:55 GPU0 boot with umd.dwmonly: stable, dwm on Adreno, fpsbench 26. BUT explorer's XAML part (tabs, address
   bar, command bar) is blank: apps get E_FAIL from OpenAdapter on adapter 0 and XAML does not fall back to WARP.
-  Screenshot tool: C:\topaz\shot.ps1 via a /IT scheduled task (GDI CopyFromScreen; not DPI-aware yet).
+  Screenshot tool: C:\creek\shot.ps1 via a /IT scheduled task (GDI CopyFromScreen; not DPI-aware yet).
   Added TOPAZ_TIMING=1 (per 60 presents: frame time, flush, GPU wait in Present, NO_OVERWRITE flushes/frame) and
   TOPAZ_NOPRESENTWAIT=1 (skip the CPU fence wait in Present; experiment).
 - 20:05 TIMING (dwm, base): frame 33-38 ms, GPU wait in Present 0.03 ms (GPU already idle), flush 0.15 ms, 31-37 NO_OVERWRITE flushes per frame; fpsbench clusters at exactly 30 -> vsync-quantised (flip waits for the MDP latch), frame work slightly > 16.7 ms. Measuring time spent in the NO_OVERWRITE flushes and in pfnPresentCb next.
@@ -947,11 +947,11 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
 - 20:25 RING trace (SYNCMAP=0): 15 VB-ring epochs, no draw range overlaps within an epoch, base vertices monotonic -> DWM never reuses ring space without DISCARD; the ring is not the culprit (the VB-map flush only masks something else). New suspect: constant buffers (2080/96/80/64/32 B) are DISCARD-mapped with batches 0x0 (freedreno thinks no pending draw reads them) -> written in place under pending draws. Experiment TOPAZ_CBFLUSH=1 (flush before CB DISCARD maps) with TOPAZ_SYNCMAP=0.
 - 20:40 TOPAZ_CBFLUSH=1 (+SYNCMAP=0): 35 FPS but shadows broken -> constant-buffer DISCARD is not it; base restored
   (shadows OK again).
-- EXPLORER CRASHES FOUND: WER APPCRASH explorer.exe in topazgpu_d3d10.dll, c0000005 at +0x1639a4
+- EXPLORER CRASHES FOUND: WER APPCRASH explorer.exe in creekgpu_d3d10.dll, c0000005 at +0x1639a4
   (fd_resource_copy_region, freedreno_blitter.c:433) and +0x1f0d50 (check_append_bo / fd_submit_append_bo).
   Cause: the SCFIX strip state (scratch texture, pending strips, RT ref) and the RS-scissor flag were process
   globals; explorer has several D3D devices/screens, so a scratch texture of one screen was used on another.
-  Fix: state moved into Device (Device::topazScFix, Device::topazRsScissor), freed in DestroyDevice (it also
+  Fix: state moved into Device (Device::creekScFix, Device::creekRsScissor), freed in DestroyDevice (it also
   leaked one full-RT texture per destroyed device before).
 - 20:55 Explorer stable with the per-device SCFIX (user). FPS work: RING trace corrected for indexed draws: all
   3776 ring draws are DrawIndexed; IB ring (16000 B) 23 epochs, no overlapping index ranges, base vertices
@@ -969,14 +969,14 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   GPU wait/present cb negligible. KMD vsync = a 16 ms KTIMER: the "per second" fps lines come every ~0.86 s, i.e. the
   timer fires on ~14-15.6 ms clock ticks, unrelated to the panel's real vsync; a direct flip is only reported done
   at the first tick after the MDP latch (~8 extra waits/s) -> DWM loses periods.
-- TopazGpuW v0.41: 1 ms EX_TIMER_HIGH_RESOLUTION poll; a pending direct flip is reported done right after the
+- CreekGpuW v0.41: 1 ms EX_TIMER_HIGH_RESOLUTION poll; a pending direct flip is reported done right after the
   CTL0_FLUSH VIG0 bit clears (= real panel vsync) and the 60 Hz vsync phase is re-locked to that moment
   (g_NextVsync = latch + 16.667 ms); fallback to the old KTIMER if ExAllocateTimer fails.
-- 21:45 TopazGpuW v0.41 on the phone (GPU0 RAM boot): "vsync: 1 ms high-resolution timer". movebench (Chrome
+- 21:45 CreekGpuW v0.41 on the phone (GPU0 RAM boot): "vsync: 1 ms high-resolution timer". movebench (Chrome
   window moved): 40-44 flips/s (v0.40: 22-25); fpsbench -Big ~32, small ~26 (bench window has no content).
   DWM TIMING still ~37 ms average frame (includes idle frames). Next: DWM CPU per frame (~13 ms) / UMD overhead.
-- 22:00 Touch-drag is the real limit: dragging Chrome/Explorer by finger gives 6-9 DWM flips/s, the same window moved by script gives 40+. TopazTouch v0.5 logs reads/s and I2C read time per second while touching.
-- 22:20 Touch path measured: TopazTouch reads 147/s (1.1 ms I2C reads, v0.5 stats), a WinForms window gets ~150
+- 22:00 Touch-drag is the real limit: dragging Chrome/Explorer by finger gives 6-9 DWM flips/s, the same window moved by script gives 40+. CreekTouch v0.5 logs reads/s and I2C read time per second while touching.
+- 22:20 Touch path measured: CreekTouch reads 147/s (1.1 ms I2C reads, v0.5 stats), a WinForms window gets ~150
   mouse/touch moves/s (tools/gpu/touchrate.ps1) -> input is fine. DxgKrnl ETW during a finger drag of Explorer
   (15 s, decoded on the Mac from tracerpt CSV): 342k events, 160k Profiler start/stop pairs from dwm.exe, of which
   74833 DxgkEscape (~5000 escapes/s ~ 300 per present) -> DWM busy-polls through our msm escapes. VSync 63/s,
@@ -1007,16 +1007,16 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   voltage question answered; behind a kill switch).
 - 23:40 Stock DT (vendor_boot fdt.dts) GPU OPPs (qcom,gpu-pwrlevels-0): 1260/1115 MHz TURBO_L1 (0x1a0),
   1025 TURBO (0x180), 785 NOM (0x100), 600 SVS_L1 (0xc0), 465 SVS (0x80), 320 LOW_SVS (0x40). User asked to raise
-  the GPU clock. TopazGpuW v0.42: C:\topaz\gpu.600 -> gfx3d = GPLL0/1 = 600 MHz (no PLL needed; the GX corner
+  the GPU clock. CreekGpuW v0.42: C:\creek\gpu.600 -> gfx3d = GPLL0/1 = 600 MHz (no PLL needed; the GX corner
   cannot be voted over RPM from Windows yet, so it relies on the bootloader's rail level - opt-in, recovery =
   normal boot (no GPU0) + delete the file).
 - 23:55 v0.42 with gpu.600 boots fine ("gfx3d: 600 MHz"), user: "much smoother". Bench: GPU wait per present
   6-12 ms (was ~15), frame 17-33 ms. Next GPU step: 785 MHz (NOM) needs the GPU PLL (gpu_cc_pll0) and very likely
   a higher GX corner (RPM vote) - not attempted yet.
-- 00:10 Max clock attempt (user: "try the max, step down if it breaks"). Stock khaje kernel (MiCode topaz-t-oss
+- 00:10 Max clock attempt (user: "try the max, step down if it breaks"). Stock khaje kernel (MiCode creek-t-oss
   gpucc-khaje.c): gpu_cc_pll0 = ZONDA at GPUCC+0x0, config l 0x21 alpha 0x5555 cfg 0x08200800 cfg_u 0x05022001
   cfg_u1 0x10 user 0x01000101; gfx3d ftbl 320..1260 MHz all from PLL0 /1 (parent index 1). VDD_GFX = VDD_CX =
-  pm6125 S3 level (RPM), shared. TopazGpuW v0.43: C:\topaz\gpu.mhz (stock OPP) -> PLL0 configured/enabled per
+  pm6125 S3 level (RPM), shared. CreekGpuW v0.43: C:\creek\gpu.mhz (stock OPP) -> PLL0 configured/enabled per
   clk_zonda_pll_configure/enable, gfx3d parent 1 div 1; L/alpha table computed with Zonda signed alpha.
 - 00:30 v0.43 with gpu.mhz=1260: PLL locked ("gpu_cc_pll0: locked at 1260 MHz (l 66 alpha a000)"), stable so far,
   no hang in this boot. Chrome move 42-50, big window up to 120-133. But TIMING gpu wait still 5-10 ms (same as at
@@ -1027,7 +1027,7 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   level with every GPU OPP (qcom,bus-freq 0..7 per pwrlevel) over RPM, we do not -> DDR likely at the bootloader's
   level. Remaining big levers: RPM bus/DDR vote (needs an RPM SMD/GLINK client in Windows), async present,
   transparency effects off (user setting). gpu.mhz = 1260 kept (stable, no hang in two boots).
-- 00:55 Async present. TopazGpuW v0.45: DispSetSourceAddress defers a direct flip whose BO's LastFence has not
+- 00:55 Async present. CreekGpuW v0.45: DispSetSourceAddress defers a direct flip whose BO's LastFence has not
   completed (g_Deferred), the 1 ms timer programs the MDP once the fence completed, the flip-done check waits
   until then; destroyed allocations cancel a deferred flip. The UMD side is TOPAZ_NOPRESENTWAIT=1 (no fence_finish
   in Present) - to be made default after testing.
@@ -1035,7 +1035,7 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   ~1650 flips deferred to the GPU fence; user: looks OK (no garbage). Now the UMD default is no wait
   (TOPAZ_PRESENTWAIT=1 restores it; required if an older KMD than v0.45 is installed).
 - 01:20 User: text-like fragments (a clear "Д") in the strokes. DPI-aware GDI screenshot during a touch "lift"
-  (C:\topaz\shot.ps1 now SetProcessDpiAwarenessContext(-4), 1080x2400): while a window is held for moving, DWM draws
+  (C:\creek\shot.ps1 now SetProcessDpiAwarenessContext(-4), 1080x2400): while a window is held for moving, DWM draws
   it slightly scaled (lifted) with the derivative-based downscale PS; fragments of OTHER text rows appear along the
   window's top and bottom primitive edges (e.g. next to "Элементов: 20"), gone after release (window back to 1:1,
   no downscale shader). Same root cause as the parked bottom-edge strokes: wrong derivatives at primitive edges ->
@@ -1051,17 +1051,17 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
 - 02:00 README rewritten (status table, GPU stack diagram, fixes table, known limits), pushed to display and main.
   gpu.mhz lowered to 785 (NOM) until an RPM client can vote the GX/CX corner (advice from a review: 1260 = TURBO_L1
   on an unvoted shared rail risks silent errors; bandwidth-bound anyway).
-- Rotation (user: manual rotation at least; it worked with TopazDisplay). TopazGpuW v0.46: cofunc modality
+- Rotation (user: manual rotation at least; it worked with CreekDisplay). CreekGpuW v0.46: cofunc modality
   advertises Rotate90/180/270, CommitVidPn records the path rotation, QueryVidPnHWCapability DriverRotation=1;
   rotated -> no direct scanout, the primary is copied into the framebuffer with a tiled CPU rotation (64x64 tiles:
   sequential WC reads, rotated writes) at each flip (after the deferred GPU fence). Faster GPU rotation later.
-- 02:20 v0.46 BSOD at boot: 0x50 PAGE_FAULT_IN_NONPAGED_AREA, read 0xfffff3fea963f000, PC = TopazGpuW+0xc718 =
+- 02:20 v0.46 BSOD at boot: 0x50 PAGE_FAULT_IN_NONPAGED_AREA, read 0xfffff3fea963f000, PC = CreekGpuW+0xc718 =
   memcpy (identified by matching the dumped code page against the .sys: dump file offset = RVA + 73632). Windows
-  re-applied a saved rotation at boot (the panel was rotated under TopazDisplay before), so the new rotated copy
+  re-applied a saved rotation at boot (the panel was rotated under CreekDisplay before), so the new rotated copy
   ran and read past the source's CPU view (no bound check, unlike CopyRectToFb which clips to the panel size).
-  Phone rolled back to v0.45 (v0.46 kept as TopazGpuW.sys.v046-bsod). v0.47: rotated copy clamped to the
+  Phone rolled back to v0.45 (v0.46 kept as CreekGpuW.sys.v046-bsod). v0.47: rotated copy clamped to the
   BO/aperture size, logs the real primary dims.
-- 02:35 v0.47 first boot: logo only - TopazGpuW refused to start because C:	opaz\gpuw.guard (its own boot guard) survived the v0.46 BSOD. LESSON: after a KMD crash delete C:	opaz\gpuw.guard (and C:	opaz\wifi.boot). Deleted; reboot needed.
+- 02:35 v0.47 first boot: logo only - CreekGpuW refused to start because C:	opaz\gpuw.guard (its own boot guard) survived the v0.46 BSOD. LESSON: after a KMD crash delete C:	opaz\gpuw.guard (and C:	opaz\wifi.boot). Deleted; reboot needed.
 - 02:50 v0.47 second boot also crashed (no minidump this time, Event 41 only). Its log explains the model: with
   path rotation 2 (ROTATE90) Dxgkrnl keeps the primary in PHYSICAL orientation (1080x2400) and only the CDD shadow
   is landscape (kind 2, 2400x1080 pitch 9600); Present blts from it carry Flags 0x81 = Blt|Rotate with rects in
@@ -1072,12 +1072,12 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
 
 ## UEFI v5 (2026-10-03 evening): menu, no-GPU item, Xiaomi splash
 
-- Image `~/work/win/uefi/Mu-topaz-v5-RELEASE.img` (sha256 e937ddf3…), commit af5b525. Menu: Windows /
+- Image `~/work/win/uefi/Mu-creek-v5-RELEASE.img` (sha256 e937ddf3…), commit af5b525. Menu: Windows /
   Windows (no GPU, safe display) / Fastboot / Power off; modem test no longer built.
 - DSDT GPU0 now always present with `Name (GPUE, One)`; the no-GPU item patches the installed DSDT
-  (GPUE -> ZeroOp, `_HID` TPZG0610 -> TPZX0610 so TopazDisplay v0.8 keeps the panel, checksum fixed).
+  (GPUE -> ZeroOp, `_HID` TPZG0610 -> TPZX0610 so CreekDisplay v0.8 keeps the panel, checksum fixed).
 - RAM test (`fastboot boot`): Windows item boots, ACPI\TPZG0610\0 = OK. No-GPU item not tested yet.
-- Splash: TopazOtgDxe copies the framebuffer at entry; TopazBootGraphicsLib restores it, blanks the
+- Splash: CreekOtgDxe copies the framebuffer at entry; CreekBootGraphicsLib restores it, blanks the
   bottom 25 % and draws the Silicium logo there; BGRT = lit bounding box of the splash. With
   `fastboot boot` the panel holds the fastboot screen, not the Mi logo, so only a flashed boot shows it.
 - Where the Mi logo lives (all read-only reads from Windows, PhysicalDrive4 = sde):
@@ -1086,32 +1086,32 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   backs up the logo Blt buffer. XBL DisplayDxe references `logo1.bmp`/`logo2.bmp` in "ImageFv" but no
   such file was found in imagefv/xbl; location still unknown. The framebuffer copy does not need it.
 - Backup of boot_b before any flash: s8build `~/work/win/uefi/bootb-backup-1003.img` (128 MiB, first
-  3153920 bytes == `~/work/topaz-poweroff.img`).
+  3153920 bytes == `~/work/creek-poweroff.img`).
 - PowerShell trap: `rd` is an alias of Remove-Item; never name helper functions `rd`.
 - 21:25 v5c (sha256 e3b76d5b…, commit 4637847): the logos are now drawn from FvMain files (MiLogo.bmp
   420x420 centered + BGRT, SiliciumText.bmp 480x55 150 px above the bottom), no framebuffer copy.
   RAM test of "Windows (no GPU)": installed DSDT has TPZX0610 and no TPZG0610, ACPI\TPZG0610\0 not
-  present, ROOT\DISPLAY\0000 (TopazDisplay) OK at 1080 wide -> safe-display boot works.
-- 21:55 **v8 FLASHED to boot_b** (`~/work/win/uefi/Mu-topaz-v8-RELEASE.img`, sha256 e27aa74a…, user's
+  present, ROOT\DISPLAY\0000 (CreekDisplay) OK at 1080 wide -> safe-display boot works.
+- 21:55 **v8 FLASHED to boot_b** (`~/work/win/uefi/Mu-creek-v8-RELEASE.img`, sha256 e27aa74a…, user's
   request): main menu = WinRE-look touch page (look/icons/fonts from NTDEV's exynos9810-woa, see
   NOTICE.md) with a 5 s countdown to Windows; back arrow -> old text menu. v6/v7 were RAM-tested
   (page + keys); the countdown path was flashed untested. Rollback:
-  `fastboot flash boot_b ~/work/topaz-poweroff.img` (full 128 MiB backup: bootb-backup-1003.img).
-- 22:10 **v10 FLASHED to boot_b** (`~/work/win/uefi/Mu-topaz-v10-RELEASE.img`, sha256 622d6931…, commit
+  `fastboot flash boot_b ~/work/creek-poweroff.img` (full 128 MiB backup: bootb-backup-1003.img).
+- 22:10 **v10 FLASHED to boot_b** (`~/work/win/uefi/Mu-creek-v10-RELEASE.img`, sha256 622d6931…, commit
   23b9820), RAM-tested first: stock Silicium boot screen (Mi logo dropped at the user's request), WinRE
-  touch page as main menu (5 s countdown), no USB 5V wait at ReadyToBoot (TopazBattery does the Type-C
-  roles in Windows). Rollback: `fastboot flash boot_b ~/work/topaz-poweroff.img`.
+  touch page as main menu (5 s countdown), no USB 5V wait at ReadyToBoot (CreekBattery does the Type-C
+  roles in Windows). Rollback: `fastboot flash boot_b ~/work/creek-poweroff.img`.
 - 2026-10-03 (user observation): **dragging windows with a mouse is smoother than with a finger**.
-  Same GPU/compositor path, so the gap is on the touch input side (TopazTouch v0.5 polls the
+  Same GPU/compositor path, so the gap is on the touch input side (CreekTouch v0.5 polls the
   FT5452 at ~147 reports/s, 1.1 ms per read — rate itself looked fine): candidates are report
   jitter / coalescing, the HID touch -> pointer path in Windows (touch drag has its own
   smoothing/latency), or uneven timing of the polling thread. To measure later with
   tools/gpu/touchrate.ps1 + movebench (finger vs mouse, same window).
-- 2026-10-04 finger-vs-mouse drag: TopazTouch reads ~149 frames/s (1.1 ms per I2C read) and apps
+- 2026-10-04 finger-vs-mouse drag: CreekTouch reads ~149 frames/s (1.1 ms per I2C read) and apps
   get ~150 moves/s (touchrate.ps1), so the rate is fine. The HID report had no Scan Time (0x56),
-  which Windows' touch stack uses to timestamp / smooth / predict contacts. TopazTouch v0.6 adds it
+  which Windows' touch stack uses to timestamp / smooth / predict contacts. CreekTouch v0.6 adds it
   (16-bit, 100 us units, time the frame was read), installed with devcon update (no reboot).
-- Finger drag, continued (TopazTouch v0.7..v0.12, all devcon update, no reboot):
+- Finger drag, continued (CreekTouch v0.7..v0.12, all devcon update, no reboot):
   - v0.7 stats: read gaps 6.0..7.7 ms, IRQ pulse never seen by polling, almost no repeated frames.
   - v0.8 (1 ms polling, 9-byte reads, only changed frames) BROKE touch (reads returned nothing,
     IRQ stuck low) - reverted. Lesson: keep the full 63-byte read; report every read.
@@ -1119,15 +1119,15 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
     10800 x 24000 hint at the extra precision); controller produced a frame only every ~21 ms.
   - v0.10/v0.11: registers 0x80..: 32 25 0a 0a 0a 80 01 02 18 1e ..., 0xa0..: 0b 00 01 54 01 00 36 ...;
     writing 0x88 = 12 (was 0x18) -> frames every ~7..9 ms (~110 Hz) instead of ~21 ms.
-  - v0.12: 0x88 = 12 by default (C:\topaz\touch.slow keeps the default), 2 ms polling while
+  - v0.12: 0x88 = 12 by default (C:\creek\touch.slow keeps the default), 2 ms polling while
     touching -> ~285 reads/s, new frames delivered within ~3-5 ms, x4 coordinates, Scan Time.
   - User: still feels worse than the mouse. Remaining suspects are on the Windows side (no cursor
     to hide the window lag behind the finger, DWM composition rate, touch visualization).
-- Stuck touches (TopazTouch v0.12..v0.14): with 2 ms polling (~290 reads/s) the controller sometimes
+- Stuck touches (CreekTouch v0.12..v0.14): with 2 ms polling (~290 reads/s) the controller sometimes
   froze after a touch - every read the same contact frame, IRQ silent - and Windows kept the finger
   down (also with the firmware-default rate, so not only 0x88 = 12). v0.13 releases everything on
   point count 0 (Linux focaltech behaviour). v0.15: back to 5 ms polling, fast rate opt-in only
-  (C:\topaz\touch.fast), watchdog: contact frame bit-identical for 500 ms -> release + controller
+  (C:\creek\touch.fast), watchdog: contact frame bit-identical for 500 ms -> release + controller
   reset. User: "normal" after v0.15. Kept: x4 fraction bits, Scan Time.
 - 2026-10-04 WPR trace (CPU + DesktopComposition, finger drag ~12 s then mouse drag ~12 s, parsed on
   the Mac with python etl-parser; trace kept locally, not in the repo):
@@ -1136,7 +1136,7 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
     only right after a flip (VsyncWork re-locks the phase at the MDP latch). DWM composes once per
     vsync (DxgKrnl QueuePacket = vsync count), so the screen shows ~33..40 new frames/s in both
     cases - matches the user's "40, maybe 50, clearly not 60" for the mouse. The `fps: N flips/s`
-    line of TopazGpuW (88..125 with the mouse) counts flips, not frames shown; do not quote it as fps.
+    line of CreekGpuW (88..125 with the mouse) counts flips, not frames shown; do not quote it as fps.
   - Likely cause: the "1 ms" EX_TIMER_HIGH_RESOLUTION callback in disp.c actually arrives every
     ~15..17 ms (the 15.6 ms clock tick) although NtQueryTimerResolution reports 1 ms current, so
     `now >= g_NextVsync` is only true on every second callback. To confirm: log min/avg callback
@@ -1147,21 +1147,21 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
     coalesced), against ~200..300/s with the mouse; explorer CPU 40..58 % (waiting) vs ~100 %
     (one core busy) with the mouse. So the touch move loop runs about once per composition and the
     window lags behind the finger by a frame or more - the low vsync rate makes that lag visible.
-    TopazTouch is not the bottleneck.
-- 2026-10-04 TopazGpuW v0.45.1 / v0.45.2 (branch `gpuw-vsync`, based on v0.45 = the version on the
+    CreekTouch is not the bottleneck.
+- 2026-10-04 CreekGpuW v0.45.1 / v0.45.2 (branch `gpuw-vsync`, based on v0.45 = the version on the
   phone, without the v0.46..v0.48 rotation work): vsync tick accepted up to half a timer-callback
   interval early + ExSetTimerResolution(1 ms); log line now `fps: N shown/s, M flips/s, K vsyncs/s,
   timer cb min..max avg us`. Result: **60 vsyncs/s** (was 31..40), timer callback every ~1.8 ms.
   Frames really shown (new scanout address at a vsync): cursor only 47..56/s, window drag with the
   mouse 24..48/s, window drag with a finger a steady 22..24/s (flips = shown, almost every flip
-  deferred to the GPU fence). GPU at 785 MHz (C:\topaz\gpu.mhz). Next: per-frame GPU time
+  deferred to the GPU fence). GPU at 785 MHz (C:\creek\gpu.mhz). Next: per-frame GPU time
   (submit -> fence) to see whether Adreno render time or DWM cadence limits the finger drag.
 - 2026-10-04 gpu.mhz back to 1260 (user request; same rail-voltage caveat as before, no RPM GX/CX vote):
   finger window drag 37..42 shown/s (was 22..24 at 785 MHz), flips = shown. Mouse window drag 22..41
   shown/s while DWM flips 99..166/s - more flips than vsyncs, most replaced before they reach the
   panel (direct flips complete at the MDP latch without waiting for the next vsync tick?). Next
-  levers: RPM vote for CX level + DDR bandwidth (TopazRpm), and why flips outrun vsync on mouse drags.
-- TopazGpuW v0.45.3..v0.45.5 (branch gpuw-vsync): at most one flip completion per vsync period
+  levers: RPM vote for CX level + DDR bandwidth (CreekRpm), and why flips outrun vsync on mouse drags.
+- CreekGpuW v0.45.3..v0.45.5 (branch gpuw-vsync): at most one flip completion per vsync period
   (v0.45.3), overrun/FlipImmediate counters (v0.45.4: both always 0), and **v0.45.5 1 s wall-clock
   stats** - the old window was 60 timer ticks, but a completed flip re-locks the tick phase, so while
   DWM flips there are few ticks: the window stretched to 1.5..2 s and "60 vsyncs/s" was true by
@@ -1174,24 +1174,24 @@ once it scans out: PnP waits for CDD/DWM even with dwm killed; new .sys only via
   (was 17..22). The touch drag "lifted window" effect (window shrinks, blurred backdrop behind it) costs
   ~40 % of the frame rate. User wants the blur kept and made fast, not disabled. Suspects: memory
   bandwidth (no RPM DDR/bus vote, a blur is many texture reads) and how the Mesa UMD renders the blur
-  passes (GMEM vs sysmem, no UBWC). Next: TopazRpm DDR bandwidth + CX level vote, then per-frame GPU time.
-- TopazRpm v0.7 with C:\topaz\rpm.gpu: RPM acked all four votes (rwcx vlvl 0x1a0 and bimc clk2
+  passes (GMEM vs sysmem, no UBWC). Next: CreekRpm DDR bandwidth + CX level vote, then per-frame GPU time.
+- CreekRpm v0.7 with C:\creek\rpm.gpu: RPM acked all four votes (rwcx vlvl 0x1a0 and bimc clk2
   3125732 kHz, active + sleep set). The 1260 MHz GPU now runs on a voted TURBO_L1 rail. Frame rate
   barely moved: finger drag with the blur effect 19..23 frames/s (was 17..22), mouse drag 34..55. So
   DDR clock is not the limit (or the bootloader already left it high); the blurred touch drag is
   limited by how our GPU stack renders it. Next: per-frame GPU time and what the blur passes cost
   in the Mesa UMD (GMEM vs sysmem / bypass rendering, UBWC, resolve copies).
-- TopazGpuW v0.49 (display): the gpuw-vsync work (v0.45.1..v0.45.5: vsync tick tolerance + 1 ms timer
+- CreekGpuW v0.49 (display): the gpuw-vsync work (v0.45.1..v0.45.5: vsync tick tolerance + 1 ms timer
   resolution, one flip completion per vsync period, 1 s wall-clock fps stats) ported onto v0.48
   (rotation) - the disp.c diff e107db5..gpuw-vsync applied cleanly. Not yet run on the phone (it runs
   v0.45.5 from gpuw-vsync; v0.46/v0.47 had BSODs, v0.48 is untested there). Branch gpuw-vsync is kept
   as the record of the tested v0.45.x builds.
 - v0.49 on the phone (2026-10-04): black screen - dxgkrnl kept calling SetVidPnSourceVisibility(0) in a
   loop after EnumVidPnCofuncModality (the rotation work, v0.46+, never ran cleanly on the phone).
-  User decision: TopazGpuW in display/main goes back to v0.45.5 (= branch gpuw-vsync, the tested build
+  User decision: CreekGpuW in display/main goes back to v0.45.5 (= branch gpuw-vsync, the tested build
   with the vsync/flip fixes); v0.46..v0.49 (rotation) dropped. Their commits stay in history
   (a4c977c, 867ce4e, 3cab8db, 019e570) if rotation is attempted again. Phone: v0.45.5 restored,
-  the v0.49 binary kept as C:\Windows\System32\drivers\TopazGpuW.sys.v049-black.
+  the v0.49 binary kept as C:\Windows\System32\drivers\CreekGpuW.sys.v049-black.
 - Screen off (2026-10-04): Windows only hides the source (SetVidPnSourceVisibility 0) - the panel kept
   its backlight and showed the old boot picture (spinner). v0.45.6: backlight 0 (DCS 0x51) on hide,
   user level on show; v0.45.7: brightness changes while hidden are only stored (Windows dims after

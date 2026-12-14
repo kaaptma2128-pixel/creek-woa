@@ -1,32 +1,32 @@
 # Handoff: sound (P9) — state on 2026-10-02 evening
 
 Read this first, then `docs/P9_audio.md` (all facts, logs, plan). Branch `audio`, worktree
-`/Users/makr/Documents/topaz/topaz-woa-audio` (another agent works on GPU on `display` in
-`../topaz-woa`; never touch TopazGpuW / TopazDisplay / TopazWifi). User language: Russian (they ask
-for replies in Russian). Never give time estimates. User allows reinstalling TopazAudio and
+`/Users/makr/Documents/creek/creek-woa-audio` (another agent works on GPU on `display` in
+`../creek-woa`; never touch CreekGpuW / CreekDisplay / CreekWifi). User language: Russian (they ask
+for replies in Russian). Never give time estimates. User allows reinstalling CreekAudio and
 rebooting the phone without asking (2026-10-02).
 
 ## Working with the phone
-- `ssh topaz-win` (admin PowerShell). Complex scripts: scp a .ps1 to `C:\topaz\stage\` and run
+- `ssh creek-win` (admin PowerShell). Complex scripts: scp a .ps1 to `C:\creek\stage\` and run
   `powershell -NoProfile -ExecutionPolicy Bypass -File ...` (dot-sourcing in one-off ssh commands is
   blocked by the execution policy). PowerShell aliases `r`, `rd` shadow functions → helpers are
-  `Get-Reg` / `Set-Reg` in `tools/audio/lab/lab.ps1` (copy it to `C:\topaz\stage\lab.ps1`).
-- Install a TopazAudio build: `gh run download <run> -R MakrSas/topaz-woa -n TopazAudio-arm64`
-  (artifact has `TopazAudio/` + `taudio/taudio.exe`) → scp to `C:\topaz\stage\TopazAudio\` →
-  **certutil -addstore -f Root / TrustedPublisher topaz-woa-test.cer every time** (new cert per CI
-  run) → `devcon.exe update TopazAudio.inf Root\TopazAudio`.
-- Unloading TopazAudio stops the ADSP; the next ADSP boot needs fresh SMEM → **arm + restart**:
-  `Set-Content C:\topaz\audio.arm on; shutdown /r /t 3`. A normal Windows restart is enough (no
-  full power-off). ADSP is READY ~50 ms after boot, APM SPF ready ~1 s (log `C:\TopazAudio.log`).
+  `Get-Reg` / `Set-Reg` in `tools/audio/lab/lab.ps1` (copy it to `C:\creek\stage\lab.ps1`).
+- Install a CreekAudio build: `gh run download <run> -R MakrSas/creek-woa -n CreekAudio-arm64`
+  (artifact has `CreekAudio/` + `taudio/taudio.exe`) → scp to `C:\creek\stage\CreekAudio\` →
+  **certutil -addstore -f Root / TrustedPublisher creek-woa-test.cer every time** (new cert per CI
+  run) → `devcon.exe update CreekAudio.inf Root\CreekAudio`.
+- Unloading CreekAudio stops the ADSP; the next ADSP boot needs fresh SMEM → **arm + restart**:
+  `Set-Content C:\creek\audio.arm on; shutdown /r /t 3`. A normal Windows restart is enough (no
+  full power-off). ADSP is READY ~50 ms after boot, APM SPF ready ~1 s (log `C:\CreekAudio.log`).
   Windows password is off (auto-login), SSH uses a key.
 - **Danger:** reading unknown LPASS registers hangs the bus → watchdog reboot (happened at
   0x0A7E0100 and on whole 0x0A6A9000 / 0x0A7A0000 pages). Lab MMIO is restricted to known blocks
-  (`drivers/TopazAudio/Lab.c` MmioAllowed). Only read registers documented in DT / drivers.
+  (`drivers/CreekAudio/Lab.c` MmioAllowed). Only read registers documented in DT / drivers.
 
 ## What exists
-- `drivers/TopazAudio` (v0.5.4): ADSP PAS boot, SMP2P (items in 443 / out 429), GLINK (IPCRTR +
+- `drivers/CreekAudio` (v0.5.4): ADSP PAS boot, SMP2P (items in 443 / out 429), GLINK (IPCRTR +
   adsp_apps; remote intent table 256), QRTR + pd-mapper, GPR, amp probe, **lab interface**
-  `\\.\TopazAudio` (raw GPR send/recv, MMIO allowlist, I2C on QUP0 SE1 in TopazBattery quiet
+  `\\.\CreekAudio` (raw GPR send/recv, MMIO allowlist, I2C on QUP0 SE1 in CreekBattery quiet
   windows, contiguous buffers, PMIC read via SPMI observer).
 - `tools/audio/taudio.c` (built in CI): `state | recv | cmd | apm | prm-hw | prm-clk | rd | wr |
   i2c | pmic`. Lab scripts `tools/audio/lab/`: `bringup.ps1` (votes, clocks, pins, macros, both
@@ -59,7 +59,7 @@ rebooting the phone without asking (2026-10-02).
    RPM: apps must not write PMIC registers → write an **RPM SMD client** (GLINK over the RPM message
    RAM 0x045F0000 + 0x7000, channel "rpm_requests", APCS IPC bit 0, Linux qcom_glink_rpm.c +
    smd-rpm.c + qcom_smd-regulator.c: resource "ldoa" id 14, keys "swen"=1 / "uv"=1800000), vote L14
-   on, then rerun bringup.ps1. The GLINK code in TopazAudio/Glink.c can be adapted (different FIFO
+   on, then rerun bringup.ps1. The GLINK code in CreekAudio/Glink.c can be adapted (different FIFO
    location: TOC in message RAM).
 2. Find why the SWR clock does not leave the macro: compare with a working mainline AudioReach +
    WCD937x board (qcm6490 IDP: `audioreach-topology/QCM6490-IDP.m4`, Linux sc7280 lpass DT) and

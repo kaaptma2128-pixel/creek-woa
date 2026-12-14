@@ -1,6 +1,6 @@
 /*
- * taudio - user-mode side of the TopazAudio lab interface (drivers/TopazAudio/taudio_ioctl.h).
- * Run elevated on the phone (ssh topaz-win). Numbers accept 0x.. hex or decimal.
+ * taudio - user-mode side of the CreekAudio lab interface (drivers/CreekAudio/taudio_ioctl.h).
+ * Run elevated on the phone (ssh creek-win). Numbers accept 0x.. hex or decimal.
  *
  *   taudio state                                  ADSP / GPR / ring state
  *   taudio recv [ms]                              print received GPR packets for ms (default 500)
@@ -24,7 +24,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "../../drivers/TopazAudio/taudio_ioctl.h"
+#include "../../drivers/CreekAudio/taudio_ioctl.h"
 
 #define GPR_DOMAIN_ADSP 2
 #define GPR_DOMAIN_APPS 3
@@ -144,7 +144,7 @@ int main(int argc, char **argv)
     }
     g_Dev = CreateFileW(TAUDIO_DEVICE_NAME, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
     if (g_Dev == INVALID_HANDLE_VALUE) {
-        printf("cannot open \\\\.\\TopazAudio: %lu\n", GetLastError());
+        printf("cannot open \\\\.\\CreekAudio: %lu\n", GetLastError());
         return 1;
     }
     c = argv[1];

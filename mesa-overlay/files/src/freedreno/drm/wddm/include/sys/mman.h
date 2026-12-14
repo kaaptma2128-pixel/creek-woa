@@ -1,4 +1,4 @@
-/* mmap() over the TopazGpu escape (BO mapping into the calling process). */
+/* mmap() over the CreekGpu escape (BO mapping into the calling process). */
 #ifndef _SYS_MMAN_H_
 #define _SYS_MMAN_H_
 #include <stddef.h>

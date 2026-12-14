@@ -1,4 +1,4 @@
-/* The part of libdrm freedreno uses, implemented over the TopazGpu escape (fd_wddm.c). */
+/* The part of libdrm freedreno uses, implemented over the CreekGpu escape (fd_wddm.c). */
 #ifndef _XF86DRM_H_
 #define _XF86DRM_H_
 #include <stdint.h>
@@ -37,7 +37,7 @@ int drmSyncobjFDToHandle(int fd, int obj_fd, uint32_t *handle);
 int drmSyncobjSignal(int fd, const uint32_t *handles, uint32_t handle_count);
 int drmOpenWithType(const char *name, const char *busid, int type);
 
-/* TopazGpu: fake DRM fd bound to an escape callback (the D3D10 UMD's KMD channel). */
+/* CreekGpu: fake DRM fd bound to an escape callback (the D3D10 UMD's KMD channel). */
 typedef int (*fd_wddm_escape_fn)(void *ctx, void *data, unsigned size);
 int fd_wddm_open(fd_wddm_escape_fn escape, void *ctx);
 /* the D3D device behind ctx is gone: its slots must never escape again */

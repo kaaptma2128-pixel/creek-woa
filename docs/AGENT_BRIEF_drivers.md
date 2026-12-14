@@ -1,4 +1,4 @@
-# Brief: Windows drivers for Redmi Note 12 4G (topaz, SM6225)
+# Brief: Windows drivers for Redmi Note 12 4G (creek, SM6225)
 
 You own **Windows drivers** in `drivers/`. The lead agent owns UEFI, boot chain,
 partitioning, flashing and the phone's boot slots. Read this whole file first.
@@ -10,15 +10,15 @@ partitioning, flashing and the phone's boot slots. Read this whole file first.
   touch, battery and Power/Vol- keys work; power off fixed by turning OTG off (see 2e). Drivers are installed by hand from a flash drive.
   Buttons still don't work.
 - Test signing is ON in BCD (`16000049` on loader `{68d01361-c243-4f1a-b850-5681ad4345e2}`).
-- `drivers/TopazTouch` v0.1 is written, **builds in CI, not yet tested on hardware**.
+- `drivers/CreekTouch` v0.1 is written, **builds in CI, not yet tested on hardware**.
   It is a root-enumerated KMDF driver that maps TLMM/GCC/QUP registers directly
   (`MmMapIoSpaceEx`), runs GENI I2C in polled FIFO mode and exposes a 10-finger
-  touch screen via VHF. It logs to `C:\TopazTouch.log`.
+  touch screen via VHF. It logs to `C:\CreekTouch.log`.
 - No SoC drivers exist for SM6225 anywhere. SM6225 uses **RPM** (not RPMh), so Qualcomm
   reference drivers for 7c/8cx power/clocks do not apply. Prefer small self-contained
   drivers that touch registers directly; ACPI can come later.
 
-## 2. Hardware (verified from the phone's DTB + MiCode `topaz-t-oss` kernel)
+## 2. Hardware (verified from the phone's DTB + MiCode `creek-t-oss` kernel)
 | Block | Details |
 |---|---|
 | TLMM | base 0x400000; tiles WEST 0x500000, SOUTH 0x900000, EAST 0xD00000; pin regs at tile+0x1000*gpio; CTL: pull[1:0] func[5:2] drv[8:6] oe[9]; IO: in[0] out[1] |
@@ -29,8 +29,8 @@ partitioning, flashing and the phone's boot slots. Read this whole file first.
 | USB | DWC3 0x4E00000 (dr_mode otg). VBUS for OTG must come from bq2589x boost + rt1711h source role |
 | Display | continuous-splash FB 0x5C000000, XRGB8888 |
 
-Useful sources (already downloaded on the laptop): `~/work/topaz/backup/fdt.dts` (full DTB),
-MiCode kernel branch `topaz-t-oss` (github.com/MiCode/Xiaomi_Kernel_OpenSource) for
+Useful sources (already downloaded on the laptop): `~/work/creek/backup/fdt.dts` (full DTB),
+MiCode kernel branch `creek-t-oss` (github.com/MiCode/Xiaomi_Kernel_OpenSource) for
 `gcc-khaje.c`, `pinctrl-khaje.c`, `qcom-geni-se.c`, `i2c-qcom-geni.c`. The touch/charger
 vendor drivers are **not** in that tree (vendor modules). The phone's own `.ko` files and
 touch firmware are on the phone (vendor_dlkm / vendor) — pull them if needed.
@@ -45,9 +45,9 @@ x 0..1349, y 0..2999 (y saturates at 2999) on 1080x2400 -> v0.4 uses HID logical
 Edge contacts sometimes come with id 9. The fw repeats an "up" slot for many
 frames -> report the lift once. v0.1 log path `\SystemRoot\..` never worked (use `\??\C:\`).
 
-## 2d. Battery + charging — WORKS (TopazBattery v0.12 on the phone, 2026-10-02)
-Root-enumerated battc miniclass (`drivers/TopazBattery`), sm5602 gauge, QUP0 SE1 I2C. Full notes:
-`docs/NOTES_power.md` section 1, logs `docs/logs/TopazBattery-v0.{7,8,12}*.log`.
+## 2d. Battery + charging — WORKS (CreekBattery v0.12 on the phone, 2026-10-02)
+Root-enumerated battc miniclass (`drivers/CreekBattery`), sm5602 gauge, QUP0 SE1 I2C. Full notes:
+`docs/NOTES_power.md` section 1, logs `docs/logs/CreekBattery-v0.{7,8,12}*.log`.
 - Type-C roles on rt1711h (DRP toggling): hub -> source + bq2589x OTG boost, charger -> sink.
   rt1711h needed Linux's init (RTCTRL8 shipping off) before CC worked.
 - bq2589x: ICHG 1984 mA, VREG 4.40 V, IINLIM from Rp/PD (max 2 A, DTB), software JEITA (sm5602 NTC).
@@ -55,7 +55,7 @@ Root-enumerated battc miniclass (`drivers/TopazBattery`), sm5602 gauge, QUP0 SE1
 - 33 W path (`ln8000.c`): PPS + ln8000 2:1 pump. Verified only as a 120 s test at IBUS 1 A
   (battery 2 A), run once per charger attach when battery < 42 C, SoC 30-80 %, VBAT < 4.30 V.
   Next: 2 A / 2.9 A IBUS and continuous mode with taper (needs SoC < ~60 % to test).
-- Deploy: `ssh topaz-win` (scp to C:\topaz\stage\TopazBattery, devcon remove/install, no reboot)
+- Deploy: `ssh creek-win` (scp to C:\creek\stage\CreekBattery, devcon remove/install, no reboot)
   or the flash drive (`tools/deploy/install-battery.cmd` copies to C: first).
 
 ## 2e. Power off — cause found (2026-10-01)
@@ -63,21 +63,21 @@ PSCI SYSTEM_OFF (Mu `ArmPsciResetSystemLib`) does power the phone off. It came s
 because the charger **OTG boost keeps 5 V on VBUS** after the SoC is off (the charger runs from
 the battery); the PMIC sees a cable and powers on. Verified: menu "Power off" with no cable and
 no boost -> stays off. With a PC/charger on USB it powers back on (normal behaviour).
-Fix: drop OTG_CONFIG (charger reg03 bit5) before shutting down — TopazOtgDxe menu "Power off",
-and TopazBattery on D0 exit (Windows shutdown/restart). Windows-side fix not yet verified.
+Fix: drop OTG_CONFIG (charger reg03 bit5) before shutting down — CreekOtgDxe menu "Power off",
+and CreekBattery on D0 exit (Windows shutdown/restart). Windows-side fix not yet verified.
 Dead ends, for the record: an earlier "WORKS" note here was wrong (that SPMI hook never
 installed). PMIC PON (SPMI arbiter v5 0x50010000, APID 1; reads via observer
 0x03E00000 + 0x80*apid work) is **owned by EE 1**: writes from apps hang the CPU. Qualcomm SCM
 SDI/download-mode disable returned 0 but changed nothing. PS_HOLD_RST_CTL reads 0x07.
 
 ## 2a. USB host — WORKS (2026-10-01)
-Mouse through a bus-powered hub works in Windows with `Mu-topaz-v4-OTG3-RELEASE.img`
+Mouse through a bus-powered hub works in Windows with `Mu-creek-v4-OTG3-RELEASE.img`
 (`~/work/win/uefi/`). Three pieces, all in UEFI (RAM boot, nothing flashed):
 1. Qualcomm USB DXEs enabled (tapas `UsbConfigDxe.patched.efi` already takes the host path
    for platform type 0x22 = IDP; board-id 0x30022). DEBUG builds spam
    `UsbPwrCtrlLib_GetVbusSourceOK Failed` forever (UsbPwrCtrlDxe polls a PMIC charger that
    doesn't exist) — use RELEASE.
-2. `uefi/TopazOtgDxe` (tapasPkg driver): raw GENI I2C on QUP0 SE1, enables OTG boost on the
+2. `uefi/CreekOtgDxe` (tapasPkg driver): raw GENI I2C on QUP0 SE1, enables OTG boost on the
    charger (0x6A). At ReadyToBoot it prints its log and waits up to 60 s for the PC cable to be
    swapped for the hub: **the charger drops OTG_CONFIG while VBUS has an external supply**
    (REG0B VBUS_STAT=1), so OTG can only be set after unplugging the PC.
@@ -91,11 +91,11 @@ REG03=0x1A. rt1711h VID/PID 29CF/1711, ROLE_CONTROL=0x0A (Rd/Rd). QUP0 SE1: fw p
 tx_depth 16, DFS level 0 = XO (perf 0x1), CLK_SEL 0. USB D+/D- switch GPIO66 = output low (SoC).
 
 Windows clock is 2022-05-07 (no RTC): test certs must have NotBefore in the past
-(TopazTouch install failed with 0x800B0101 because of this; fixed in CI).
+(CreekTouch install failed with 0x800B0101 because of this; fixed in CI).
 
 ## 2c. Boot menu / dual boot (2026-10-01, in progress)
 Goal: UEFI on every power-on with a menu (Vol+/Vol- move, Power selects):
-**Windows / Android / Fastboot / Power off** (`TopazOtgDxe` BootMenu, shown at ReadyToBoot).
+**Windows / Android / Fastboot / Power off** (`CreekOtgDxe` BootMenu, shown at ReadyToBoot).
 - Layout (variant 1, chosen): `boot_a` = Mu UEFI, `recovery_a` = Android as a v4 image with its
   own kernel (boot_a kernel + init_boot_a generic ramdisk, `android_as_recovery.img`).
   TWRP only via `fastboot boot ~/work/win/uefi/recovery_a.img` from the laptop.
@@ -107,7 +107,7 @@ Goal: UEFI on every power-on with a menu (Vol+/Vol- move, Power selects):
   and `EfiResetWarm`. Verified: menu "Android" opened TWRP (recovery_a).
 - The menu runs in a ReadyToBoot notify (TPL_CALLBACK) which blocks keypad polling ->
   `RestoreTPL(TPL_APPLICATION)` for the interactive part, `RaiseTPL(TPL_CALLBACK)` before return.
-- Backups (sha256-verified vs the phone): `~/work/topaz/backup_20261001/{boot_a,init_boot_a,
+- Backups (sha256-verified vs the phone): `~/work/creek/backup_20261001/{boot_a,init_boot_a,
   vendor_boot_a,recovery_a,dtbo_a,vbmeta_a}.img`.
 - **Variant 1 is impossible on this ABL**: in recovery mode it only boots kernel-less images
   (the kernel always comes from boot_<slot>). Android-with-kernel and even the UEFI image in
@@ -122,10 +122,10 @@ Goal: UEFI on every power-on with a menu (Vol+/Vol- move, Power selects):
   The menu flipped only boot_a/boot_b attributes -> attributes said a, GUIDs stayed on b ->
   ABL could not load anything ("Failed to load/authenticate boot image: Device Error", even
   `fastboot boot`), and every later `fastboot set_active` keeps the mismatch (it swaps both).
-  Fixed by `fastboot flash partition:4 ~/work/topaz/gpt_both4_20260930.bin` (MBR+hdr+4 entry
+  Fixed by `fastboot flash partition:4 ~/work/creek/gpt_both4_20260930.bin` (MBR+hdr+4 entry
   blocks + 4 backup entry blocks + backup hdr, from the 2026-09-30 LUN4 backup; layout and GUIDs
   unchanged, only attributes differed) -> slot a boots again. Fresh GPT backups of all LUNs:
-  `~/work/topaz/gpt_backup_20261001/`. `vbmeta_system_a/_b` on sda are not GUID-swapped.
+  `~/work/creek/gpt_backup_20261001/`. `vbmeta_system_a/_b` on sda are not GUID-swapped.
 - Leftover: boot_b still holds the MENU3 UEFI image (harmless while slot a is active).
 - **TODO (variant 3): TWRP from the menu.** Put a kernel + TWRP into the unused slot b
   (`boot_b`/`recovery_b`) and add a "TWRP" item that makes slot b active for one boot by
@@ -136,17 +136,17 @@ Goal: UEFI on every power-on with a menu (Vol+/Vol- move, Power selects):
 ## 3. Build
 Push to `main` (or a branch) → GitHub Actions `Build drivers` (windows-2022, WDK 26100)
 builds ARM64 Release, stamps INF, makes the catalog, **test-signs with a fresh
-self-signed cert** and uploads artifact `TopazTouch-arm64`
-(`.sys .inf .cat topaz-woa-test.cer devcon.exe`). Download: `gh run download <id> -n TopazTouch-arm64`.
+self-signed cert** and uploads artifact `CreekTouch-arm64`
+(`.sys .inf .cat creek-woa-test.cer devcon.exe`). Download: `gh run download <id> -n CreekTouch-arm64`.
 Notes: InfVerif and ApiValidator are broken on the runner and are disabled; no `__DATE__`
 (deterministic build); `ZwFlushBuffersFile` is not in ntddk.h.
 
 ## 4. Deploy / test loop (no input in Windows!)
 The phone is reached **only through the laptop**: `ssh s8build` (then `adb`/`fastboot`).
-- Install path that works: files in `C:\topaz\drivers\<Name>\`, script `C:\topaz\install.cmd`
+- Install path that works: files in `C:\creek\drivers\<Name>\`, script `C:\creek\install.cmd`
   run at boot as SYSTEM by a **local GPO startup script**
   (`C:\Windows\System32\GroupPolicy\gpt.ini` + `Machine\Scripts\scripts.ini`, templates in `tools/deploy/`).
-  The script is one-shot (`C:\topaz\installed.flag`); delete the flag to re-run.
+  The script is one-shot (`C:\creek\installed.flag`); delete the flag to re-run.
   It adds the cert to Root+TrustedPublisher and runs `devcon install … Root\<HWID>`.
 - To copy files you must mount NTFS from TWRP: `mount.ntfs /dev/block/by-name/win /mnt/win`.
   **DANGER**: after a hard reset Windows' NTFS journal is dirty and ntfs-3g refuses RW.
@@ -156,7 +156,7 @@ The phone is reached **only through the laptop**: `ssh s8build` (then `adb`/`fas
   in the current install). If a write is unavoidable, ask the lead.
 - `adb push` straight onto ntfs/vfat mounts is unreliable: push to `/tmp` then `cp`.
 - Boot Windows: phone in bootloader fastboot (not fastbootd: `fastboot getvar is-userspace` must be `no`),
-  then `fastboot boot ~/work/win/uefi/Mu-topaz-v4-CLEAN-NOUSB-RELEASE.img`.
+  then `fastboot boot ~/work/win/uefi/Mu-creek-v4-CLEAN-NOUSB-RELEASE.img`.
   The UEFI is not flashed yet: any Windows reboot lands in Android/fastboot and the
   UEFI must be booted again.
 
@@ -164,14 +164,14 @@ The phone is reached **only through the laptop**: `ssh s8build` (then `adb`/`fas
 1. **One agent drives the phone at a time.** Before any adb/fastboot command, tell the
    user and wait if the lead is using it. Never flash partitions, never touch GPT,
    `boot_*`, `vendor_boot_*`, `dtbo_*`, `abl/xbl/tz/hyp`, `persist`, `modemst*` — that is the lead's area.
-2. Work in branches + PRs to `MakrSas/topaz-woa`; keep `main` building.
+2. Work in branches + PRs to `MakrSas/creek-woa`; keep `main` building.
 3. Every driver must log to a file under `C:\` (offline debugging is the only debugging).
 4. Map only the MMIO you need; do not touch GCC/TLMM registers of other blocks.
 5. Hardware facts you discover go into `README.md` / this file.
 
 ## 6. Task list (priority order)
 1. **Touch** — DONE (v0.4, FT5452, see 2b). Remaining: IRQ-driven instead of polling, ACPI device later.
-   Original notes: test TopazTouch v0.1, read `C:\TopazTouch.log`. Open questions: does the
+   Original notes: test CreekTouch v0.1, read `C:\CreekTouch.log`. Open questions: does the
    FocalTech TDDI keep its firmware after UEFI (chip id at 0xA3), or must the driver
    upload firmware on every power-up (flash-less TDDI)? Coordinates are 12-bit in the
    classic FT protocol but DTB says `display-coords 0..10799 x 0..23999` (hi-res mode) —

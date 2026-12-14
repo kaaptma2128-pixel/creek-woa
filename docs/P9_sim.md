@@ -3,20 +3,20 @@
 Plan (docs/ROADMAP.md §2): stage 1 QMI clients (log only) → stage 2 data path (WDS data call +
 IPA v4.2 / GSI) → stage 3 Windows network adapter (raw-IP NetAdapter, later MBBCx).
 
-## Stage 1: QMI DMS / UIM / NAS clients (TopazWifi v0.5, 2026-10-03)
+## Stage 1: QMI DMS / UIM / NAS clients (CreekWifi v0.5, 2026-10-03)
 
-- `drivers/TopazModem/wwan.c`, built into TopazWifi (which owns the modem: PAS boot, GLINK/QRTR,
+- `drivers/CreekModem/wwan.c`, built into CreekWifi (which owns the modem: PAS boot, GLINK/QRTR,
   rmtfs/tftp/pd-mapper). Our QMI client ports 0x4010 (DMS), 0x4011 (NAS), 0x4012 (UIM).
 - On QRTR NEW_SERVER: DMS GET_IDS (IMEI) + GET_REVISION; then every 10 s DMS GET_OPERATING_MODE
   (sends SET_OPERATING_MODE online once if the modem is not online), UIM GET_CARD_STATUS,
-  NAS GET_SERVING_SYSTEM + GET_SIGNAL_INFO. Logged to C:\TopazWifi.log on change; the 30 s
+  NAS GET_SERVING_SYSTEM + GET_SIGNAL_INFO. Logged to C:\CreekWifi.log on change; the 30 s
   summary has a `wwan:` line. Message ids / TLVs from libqmi qmi-service-{dms,uim,nas}.json.
-- Install without dropping Wi-Fi (SSH runs over it): the new TopazWifi.sys is copied to
+- Install without dropping Wi-Fi (SSH runs over it): the new CreekWifi.sys is copied to
   `C:\Windows\System32\drivers\` and the service ImagePath points there (was the DriverStore
-  copy `topazwifi.inf_arm64_e38bc04a85bb22a4`); loads on the next boot. Each CI run signs with a
-  new test cert: add its topaz-woa-test.cer to Root + TrustedPublisher first (else sig UnknownError).
-  Rollback: set `HKLM\SYSTEM\CurrentControlSet\Services\TopazWifi\ImagePath` back to
-  `\SystemRoot\System32\DriverStore\FileRepository\topazwifi.inf_arm64_e38bc04a85bb22a4\TopazWifi.sys`.
+  copy `creekwifi.inf_arm64_e38bc04a85bb22a4`); loads on the next boot. Each CI run signs with a
+  new test cert: add its creek-woa-test.cer to Root + TrustedPublisher first (else sig UnknownError).
+  Rollback: set `HKLM\SYSTEM\CurrentControlSet\Services\CreekWifi\ImagePath` back to
+  `\SystemRoot\System32\DriverStore\FileRepository\creekwifi.inf_arm64_e38bc04a85bb22a4\CreekWifi.sys`.
 - v0.5 result: IMEI 868773065134622, MPSS.HA.1.1.c1-00084 (Nov 2023); modem comes up in mode 5
   (shutting-down), SET_OPERATING_MODE online answers error 52 but the mode is online next poll;
   NAS camps on 250-01 UMTS (emergency only).
@@ -38,7 +38,7 @@ IPA v4.2 / GSI) → stage 3 Windows network adapter (raw-IP NetAdapter, later MB
   switching the carrier config), 47 services instead of 45, FATAL modem_cfg starvation at 31.9 s.
   No TFTP / rmtfs / intent traffic between 10.7 s and the crash; GLINK intents fine. The
   "unhandled QRTR" log budget had been eaten by DEL_CLIENT packets.
-- v0.9: provisioning only with C:\topaz\fw\sim.on (Wi-Fi stays usable by default); logs late
+- v0.9: provisioning only with C:\creek\fw\sim.on (Wi-Fi stays usable by default); logs late
   NEW_SERVERs, all QRTR control packets except DEL_CLIENT and up to 200 unhandled DATA packets.
 - v0.9 run (sim.on): modem found **t2 (250-20)** this time; after provisioning two late services
   (svc 0x21, 0x12) appear; no unanswered QRTR / TFTP / rmtfs traffic before the identical
@@ -50,7 +50,7 @@ IPA v4.2 / GSI) → stage 3 Windows network adapter (raw-IP NetAdapter, later MB
 - v0.10 result: the modem never creates an "ipa" SMP2P entry (its item 435 has only "smp2p" and
   "slave-kernel"), so no power query; crash identical. During the crash run Wi-Fi had already
   dropped ("WLFW: disconnected" at 30 s).
-- **Android reference (s8build ~/work/topaz/gsi_dmesg_full.txt, GSI on this phone):** the AP
+- **Android reference (s8build ~/work/creek/gsi_dmesg_full.txt, GSI on this phone):** the AP
   loads the IPA GSI firmware `ipa_fws.mdt/.b01-.b04` (PAS) and finishes IPA init at 10.7 s
   ("IPA driver is now in ready state", rmnet_ipa3), and only then boots the modem (19.4 s);
   ipa-wan handles MPSS SSR notifications (BEFORE_POWERUP ...). Linux mainline ipa_qmi.c: the AP
@@ -70,51 +70,51 @@ DT: `qcom,ipa@0x5800000` reg ipa 0x5800000+0x34000, gsi 0x5804000+0x28000, irqs 
 pas-ids 0x0f, firmware ipa_fws, memory region ipa_fw_region 0x55b00000 (64 KiB) + ipa_gsi_region
 0x55b10000 (20 KiB), ee 0, SMMU streams 0x140 (ap), 0x141 (wlan), 0x142 (uc).
 
-- v0.11 (probe): with C:\topaz\fw\ipa.on the driver announces the AP IPA QMI service 0x31:101
+- v0.11 (probe): with C:\creek\fw\ipa.on the driver announces the AP IPA QMI service 0x31:101
   (ipa_qmi.c IPA_HOST_SERVICE) and answers every modem request with success, logging msg id + TLVs.
 - ipa_fws firmware: vendor_a (EROFS) read-only from super (PhysicalDrive0 p9, LP metadata:
   vendor_a = 691810304 B at super+6343884800), extracted on s8build `~/work/vendor_a/firmware/`:
-  ipa_fws.mdt (7020) + .b00..b04 + .elf (29120); copied to C:\topaz\fw\image\.
+  ipa_fws.mdt (7020) + .b00..b04 + .elf (29120); copied to C:\creek\fw\image\.
 - v0.11 result (sim.on + ipa.on): the modem connects to our AP IPA service at t=0.32 s and sends
   INDICATION_REGISTER (0x20) TLV 0x10 = 1 (wants the "AP driver init complete" indication);
   answered ok, no INIT_DRIVER / INIT_COMPLETE from us (nothing to report), crash unchanged.
   Confirms the modem depends on the AP IPA driver. Next: RPM client (IPA clock vote; also the
   pending GPU voltage vote), ipa_fws PAS load (id 15), IPA v4.2 + GSI init, then INIT_DRIVER.
 
-### RPM client (drivers/TopazRpm)
+### RPM client (drivers/CreekRpm)
 
 Needed for the IPA clock (DT: IPA `clocks = <rpmcc-khaje 0x44>`), later also the GPU rails.
 Stock DT: `rpm-glink` (qcom,glink-rpm) over `memory@045f0000` (rpm-msg-ram, 0x7000 B), RPM irq
 SPI 0xC2, doorbell APCS IPC bit 0, channel `rpm_requests` (qcom,rpm-smd). Linux
 qcom_glink_rpm.c: TOC (256 B) at the end of the msg RAM, magic "grt0", FIFOs "ap2r"/"r2ap" as
 {tail, head, data}; GLINK native, intentless.
-- TopazRpm v0.1: root KMDF driver, read only: TOC, FIFO indices and pending bytes -> C:\TopazRpm.log.
+- CreekRpm v0.1: root KMDF driver, read only: TOC, FIFO indices and pending bytes -> C:\CreekRpm.log.
   Question it answers: did UEFI leave the RPM GLINK link / rpm_requests channel open?
-- TopazRpm v0.1 result: TOC grt0 with 10 FIFOs (ap2r/r2ap + mp2r/r2mp, ad2r/r2ad, cD2r/r2cD,
+- CreekRpm v0.1 result: TOC grt0 with 10 FIFOs (ap2r/r2ap + mp2r/r2mp, ad2r/r2ad, cD2r/r2cD,
   tz2r/r2tz); ap2r at 0x200, r2ap at 0x900, both 0x6f8 bytes, tail = head = 0: unused, clean link.
-- TopazRpm v0.2 (C:\topaz\rpm.on): VERSION, OPEN rpm_requests, IPA clock 100 MHz active-set vote
+- CreekRpm v0.2 (C:\creek\rpm.on): VERSION, OPEN rpm_requests, IPA clock 100 MHz active-set vote
   (resource "ipa" 0x617069 id 0, key "KHz"), logs the msg# ack / err string.
-- TopazRpm v0.2 result: VERSION 1 / VERSION_ACK 1 (features 0), RPM opens "rpm_requests" (rcid 3)
+- CreekRpm v0.2 result: VERSION 1 / VERSION_ACK 1 (features 0), RPM opens "rpm_requests" (rcid 3)
   and "glink_ssr" (rcid 4), our OPEN acked, **IPA clock 100 MHz acked (msg# 1)**. Same channel can
   carry the GPU rail votes later.
-- TopazRpm v0.3 (C:\topaz\ipa.probe): first read of IPA/GSI registers after the vote.
-- **TopazRpm v0.3 install = whole SoC down**: devcon update restarted the driver, the second
+- CreekRpm v0.3 (C:\creek\ipa.probe): first read of IPA/GSI registers after the vote.
+- **CreekRpm v0.3 install = whole SoC down**: devcon update restarted the driver, the second
   VERSION on the already-live link got a VERSION_ACK only, then the system died (RPM crash) before
-  the IPA probe; after the reboot the store still had v0.2 (update never completed). Rule: TopazRpm
+  the IPA probe; after the reboot the store still had v0.2 (update never completed). Rule: CreekRpm
   is updated only by file swap + reboot. v0.4 refuses to handshake when the FIFO indices show
   earlier traffic.
-- **TopazRpm v0.5 result (fresh boot, one-shot ipa.probe): IPA is alive after the RPM vote.**
+- **CreekRpm v0.5 result (fresh boot, one-shot ipa.probe): IPA is alive after the RPM vote.**
   IPA COMP_CFG 0x5840000+0x3c = 000f0078, SHARED_MEM_SIZE +0x54 = 00000415 (0x415 x 8 B = 8360 B
   SRAM, base 0), FLAVOR_0 +0x210 = 08090811 (8 consumer + 9 producer pipes, producers from 8),
   GSI STATUS (EE0) 0x5823000 = 0 (not enabled: no GSI firmware yet), GSI HW_PARAM_2 0x5823040 =
   e4046b59. Register layout confirmed (ipa-reg 0x5840000, gsi 0x5804000).
 - Next: ipa_fws PAS load (id 15, memory region 0x55b00000) before the modem boots -> GSI enabled;
   then IPA/GSI init after Linux drivers/net/ipa (v4.2 data), the QMI INIT_DRIVER to the modem,
-  INIT_COMPLETE indication. Boot order: TopazRpm vote -> IPA init -> modem.
-- TopazRpm v0.6: after the acked IPA vote writes `IpaClockKhz` to the volatile key
-  `HKLM\SYSTEM\CurrentControlSet\Services\TopazRpm\State` (gone after reboot; a named event
+  INIT_COMPLETE indication. Boot order: CreekRpm vote -> IPA init -> modem.
+- CreekRpm v0.6: after the acked IPA vote writes `IpaClockKhz` to the volatile key
+  `HKLM\SYSTEM\CurrentControlSet\Services\CreekRpm\State` (gone after reboot; a named event
   would be created signaled by whichever driver comes first).
-- TopazWifi v0.12 (C:\topaz\fw\ipa.on): before the modem, waits up to 15 s for that value, then
+- CreekWifi v0.12 (C:\creek\fw\ipa.on): before the modem, waits up to 15 s for that value, then
   loads ipa_fws like Linux ipa_firmware_load(): init_image(15), mem_setup(15, 0x55B00000, size),
   relocated segments into ipa_fw_region (inside our "PIL Reserved"), auth_and_reset(15), logs
   GSI_STATUS (bit 0 = enabled).
@@ -123,7 +123,7 @@ qcom_glink_rpm.c: TOC (256 B) at the end of the msg RAM, magic "grt0", FIFOs "ap
   so the size must be 0x5000. v0.13: aligned size, PAS shutdown(15) after a failure.
 - **v0.13 result: GSI firmware running.** init_image(15) 0/0, mem_setup(15, 0x55B00000, 0x5000)
   0/0, auth_and_reset(15) 0/0, GSI_STATUS = 1 (ENABLED). Modem + Wi-Fi start normally after it.
-  Chain now: TopazRpm (RPM link, IPA clock) -> TopazWifi ipa_fws -> modem. Next: AP IPA setup
+  Chain now: CreekRpm (RPM link, IPA clock) -> CreekWifi ipa_fws -> modem. Next: AP IPA setup
   (Linux ipa_setup: hardware config, SRAM/table init, GSI channels/endpoints for the AP <-> modem
   path) and the QMI INIT_DRIVER to the modem, then INIT_COMPLETE.
 - SIM test with GSI running (v0.13 + sim.on): identical modem_cfg starvation at 31.9 s.
@@ -143,9 +143,9 @@ qcom_glink_rpm.c: TOC (256 B) at the end of the msg RAM, magic "grt0", FIFOs "ap
   polled, result from SCRATCH_0 bits 7:5); crash reason printed up to 256 chars.
 - v0.15 result: log stops right after "SRAM canaries written" - the modem thread (pinned to core
   0) never returned from the GSI channel allocation; Wi-Fi dead, the next GPU boot hung and left
-  C:\topaz\gpuw.guard (TopazGpuW then refuses to start = boot hangs on the logo until the guard
+  C:\creek\gpuw.guard (CreekGpuW then refuses to start = boot hangs on the logo until the guard
   is deleted). Lesson: after any hang check/delete gpuw.guard and wifi.boot.
-- v0.16: GSI allocation behind a one-shot flag C:\topaz\fw\gsi.alloc (deleted before the first
+- v0.16: GSI allocation behind a one-shot flag C:\creek\fw\gsi.alloc (deleted before the first
   access), a log line before every GSI register access.
 - v0.16 result: the **whole SoC reset** (not a hang) during the gsi.alloc boot; the log ends at
   "GSI_STATUS = 1" (even the canary line of v0.14/v0.15 is missing) - the last lines were probably
@@ -154,11 +154,11 @@ qcom_glink_rpm.c: TOC (256 B) at the end of the msg RAM, magic "grt0", FIFOs "ap
 
 ### STATE AT STOP (2026-10-04 ~00:50)
 
-- Phone: TopazWifi v0.17 + TopazRpm v0.6 (both via System32\drivers ImagePath), C:\topaz\rpm.on,
-  C:\topaz\fw\ipa.on and the one-shot C:\topaz\fw\gsi.alloc set, rebooted at ~00:45 for the
+- Phone: CreekWifi v0.17 + CreekRpm v0.6 (both via System32\drivers ImagePath), C:\creek\rpm.on,
+  C:\creek\fw\ipa.on and the one-shot C:\creek\fw\gsi.alloc set, rebooted at ~00:45 for the
   v0.17 GSI step-log run - result not read yet. sim.on is off.
-- To read it: if Wi-Fi is dead, delete C:\topaz\fw\ipa.on, C:\topaz\wifi.boot, C:\topaz\gpuw.guard
-  (admin), reboot, then read the "==== TopazWifi v0.17" block of C:\TopazWifi.log ("ipa: gsi step"
+- To read it: if Wi-Fi is dead, delete C:\creek\fw\ipa.on, C:\creek\wifi.boot, C:\creek\gpuw.guard
+  (admin), reboot, then read the "==== CreekWifi v0.17" block of C:\CreekWifi.log ("ipa: gsi step"
   lines show the last GSI access before the reset).
 - Working so far: RPM link + IPA clock vote, IPA registers, ipa_fws (GSI fw) PAS 15 running,
   modem talks to our AP IPA QMI service, INIT_DRIVER accepted. Open: modem GSI channel
@@ -193,17 +193,17 @@ qcom_glink_rpm.c: TOC (256 B) at the end of the msg RAM, magic "grt0", FIFOs "ap
   250-20 "t"`, LTE rsrp -87..-100 dBm, rsrq -10 dB, snr 2.6..5.8 dB; no modem_cfg starvation,
   modem + Wi-Fi stay up. Root cause of the old crash confirmed: the modem needs the AP IPA driver
   (GSI fw, modem GSI channels, INIT_DRIVER/INIT_COMPLETE) once the subscription is active.
-- Required flags now: C:\topaz\rpm.on, C:\topaz\fw\ipa.on, C:\topaz\fw\gsi.alloc (one-shot! make it
-  permanent next), C:\topaz\fw\sim.on.
+- Required flags now: C:\creek\rpm.on, C:\creek\fw\ipa.on, C:\creek\fw\gsi.alloc (one-shot! make it
+  permanent next), C:\creek\fw\sim.on.
 - Next: (1) make the IPA path default (no one-shot gsi.alloc), (2) data path: QMI WDS start network
   with the t2 APN ("internet.tele2.ru"), IPA AP<->modem endpoints (Linux ipa_endpoint / ipa_modem,
   rmnet/QMAP), (3) Windows: MBBCx "Cellular" adapter.
-- v0.21: modem GSI channel allocation on every ipa.on boot (gsi.alloc gone; C:\topaz\fw\gsi.off
+- v0.21: modem GSI channel allocation on every ipa.on boot (gsi.alloc gone; C:\creek\fw\gsi.off
   skips it), step log without flush/stall. Flags for a working SIM: rpm.on, fw\ipa.on, fw\sim.on.
 
 ## Stage 3: data
 
-- v0.22 (C:\topaz\fw\data.on): WDS client; once REGISTERED with PS attached, START_NETWORK
+- v0.22 (C:\creek\fw\data.on): WDS client; once REGISTERED with PS attached, START_NETWORK
   (APN internet.tele2.ru, IPv4) and GET_CURRENT_SETTINGS -> logs the address / mask / gateway /
   DNS / MTU t2 hands out. No packets yet (needs the IPA AP<->modem endpoints).
 - v0.22 result: REGISTERED LTE 250-20, START_NETWORK -> **error 70 (INVALID_DATA_FORMAT)**, no call

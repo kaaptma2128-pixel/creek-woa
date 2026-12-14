@@ -1,4 +1,4 @@
-/* Minimal unistd.h for freedreno on Windows: close() goes to the TopazGpu shim (fake DRM fds). */
+/* Minimal unistd.h for freedreno on Windows: close() goes to the CreekGpu shim (fake DRM fds). */
 #ifndef _TOPAZGPU_UNISTD_H_
 #define _TOPAZGPU_UNISTD_H_
 #include <io.h>

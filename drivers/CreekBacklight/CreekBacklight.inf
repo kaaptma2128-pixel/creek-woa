@@ -1,0 +1,57 @@
+;
+; CreekBacklight.inf - panel brightness of Redmi Note 12 4G (creek, SM6225): DCS 0x51 over DSI0
+; Root-enumerated KMDF driver; level from C:\creek\brightness (0-100).
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+CatalogFile = CreekBacklight.cat
+DriverVer   = ; set by stampinf
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+CreekBacklight.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NT$ARCH$.10.0...16299
+
+[Standard.NT$ARCH$.10.0...16299]
+%DeviceDesc% = CreekBacklight_Device, Root\CreekBacklight
+
+[CreekBacklight_Device.NT]
+CopyFiles = CreekBacklight_CopyFiles
+
+[CreekBacklight_CopyFiles]
+CreekBacklight.sys
+
+[CreekBacklight_Device.NT.Services]
+AddService = CreekBacklight, 0x00000002, CreekBacklight_Service
+
+[CreekBacklight_Service]
+DisplayName   = %ServiceName%
+ServiceType   = 1               ; SERVICE_KERNEL_DRIVER
+StartType     = 3               ; SERVICE_DEMAND_START
+ErrorControl  = 1               ; SERVICE_ERROR_NORMAL
+ServiceBinary = %13%\CreekBacklight.sys
+
+[CreekBacklight_Device.NT.Wdf]
+KmdfService = CreekBacklight, CreekBacklight_WdfSection
+
+[CreekBacklight_WdfSection]
+KmdfLibraryVersion = $KMDFVERSION$
+
+[Strings]
+ProviderName     = "creek-woa"
+ManufacturerName = "creek-woa"
+DiskName         = "CreekBacklight Installation Disk"
+DeviceDesc       = "Panel Brightness (Redmi Note 12 4G)"
+ServiceName      = "CreekBacklight"

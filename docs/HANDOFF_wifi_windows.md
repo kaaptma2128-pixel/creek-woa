@@ -1,16 +1,16 @@
-# Handoff: Wi-Fi on topaz, from UEFI spike to a Windows driver (2026-10-01)
+# Handoff: Wi-Fi on creek, from UEFI spike to a Windows driver (2026-10-01)
 
-> **Update 2026-10-01: section 2 is DONE.** `drivers/TopazModem` v0.3 reaches `WLAN FIRMWARE READY`
-> in Windows and keeps the modem up (log `docs/logs/TopazModem-v0.3.log`, details in
-> `RESEARCH_wifi.md` P2b). Deploy: `tools/deploy/install-modem.cmd` (copies `fw\` to `C:\topaz\fw`,
-> creates the one-shot `C:\topaz\modem.arm`, installs). Next is P4 (section 5).
+> **Update 2026-10-01: section 2 is DONE.** `drivers/CreekModem` v0.3 reaches `WLAN FIRMWARE READY`
+> in Windows and keeps the modem up (log `docs/logs/CreekModem-v0.3.log`, details in
+> `RESEARCH_wifi.md` P2b). Deploy: `tools/deploy/install-modem.cmd` (copies `fw\` to `C:\creek\fw`,
+> creates the one-shot `C:\creek\modem.arm`, installs). Next is P4 (section 5).
 
 Read this together with `docs/RESEARCH_wifi.md` (facts and protocol details) and
 `docs/AGENT_BRIEF_drivers.md` (hardware, build/deploy rules).
 
 ## 1. Where we are
 
-Everything below works **in UEFI** (`uefi/TopazOtgDxe`, boot menu item "Modem test"),
+Everything below works **in UEFI** (`uefi/CreekOtgDxe`, boot menu item "Modem test"),
 tested on the phone with `fastboot boot` (RAM), nothing flashed:
 
 | Step | File | Result on the phone |
@@ -25,10 +25,10 @@ tested on the phone with `fastboot boot` (RAM), nothing flashed:
 
 Commits on branch `display`: `200d9b4` (P1), `fd6b829` (P2), `46cced6` (P3).
 
-## 2. Goal of the next session: `drivers/TopazModem` (KMDF, Windows)
+## 2. Goal of the next session: `drivers/CreekModem` (KMDF, Windows)
 
 Same flow as UEFI, but inside Windows, so the modem and the WLAN firmware stay served
-while Windows runs. Success = `C:\TopazModem.log` shows `WLAN FIRMWARE READY` and the
+while Windows runs. Success = `C:\CreekModem.log` shows `WLAN FIRMWARE READY` and the
 modem does not go FATAL for minutes.
 
 Not in scope yet: the WLAN data path (copy engines at 0xC800000, HTT/WMI, SMMU stream
@@ -40,13 +40,13 @@ Not in scope yet: the WLAN data path (copy engines at 0xC800000, HTT/WMI, SMMU s
   UEFI before booting Windows: GLINK/QRTR state lives in UEFI RAM and is lost, and the modem
   would sit 30-60 s without rmtfs/tftp. The driver must check SMEM item 435 first and
   refuse (log it) if the modem is already running -> cold boot needed.
-- Root-enumerated KMDF driver like `drivers/TopazBattery` (Class System), one system thread
+- Root-enumerated KMDF driver like `drivers/CreekBattery` (Class System), one system thread
   that polls (no interrupts), `ExSetTimerResolution` to 1 ms; when idle sleep 1 ms with
   `KeDelayExecutionThread`, when busy loop with a short `KeStallExecutionProcessor`.
   Don't spin a core at 100 %.
-- Log to `\??\C:\TopazModem.log` (copy `drivers/TopazBattery/log.c`).
+- Log to `\??\C:\CreekModem.log` (copy `drivers/CreekBattery/log.c`).
 - Port the UEFI files with a thin compat layer so they stay nearly identical.
-  A first `drivers/TopazModem/compat.h` exists (types, CopyMem/ZeroMem/CompareMem,
+  A first `drivers/CreekModem/compat.h` exists (types, CopyMem/ZeroMem/CompareMem,
   AllocatePool family, MmioRead32/Write32, string macros, a tiny `gBS`, an
   `EFI_FILE_PROTOCOL` emulation, `ARM_SMC_ARGS`). Review it, finish it.
 
@@ -75,10 +75,10 @@ Not in scope yet: the WLAN data path (copy engines at 0xC800000, HTT/WMI, SMMU s
    = 64-bit, `%r` = EFI_STATUS. MSVC: `%s`, `%ws`, `%llu/%llx`. Either translate the format
    string at runtime in `ModemOut()` / `AsciiSPrint()` or edit the call sites.
 4. **Files:** `EFI_FILE_PROTOCOL` (Open/Read/SetPosition/GetInfo/Close) over
-   `ZwCreateFile/ZwReadFile/ZwQueryInformationFile`, root = `\??\C:\topaz\fw`, so
-   `\image\modem.mdt` -> `C:\topaz\fw\image\modem.mdt`.
+   `ZwCreateFile/ZwReadFile/ZwQueryInformationFile`, root = `\??\C:\creek\fw`, so
+   `\image\modem.mdt` -> `C:\creek\fw\image\modem.mdt`.
 5. **rmtfs:** UEFI reads the real partitions through BlockIo. In Windows read the backups as
-   files: `C:\topaz\fw\efs\modemst1.bin`, `modemst2.bin`, `fsc.bin`, `fsg.bin`.
+   files: `C:\creek\fw\efs\modemst1.bin`, `modemst2.bin`, `fsc.bin`, `fsg.bin`.
    Writes stay dropped (as in UEFI) until we decide to persist them.
 6. **Time:** `ModemMs()` -> `KeQueryInterruptTime()` (100 ns units).
 7. The GLINK main loop in `Glink.c` runs for N seconds; in Windows run until driver stop or
@@ -98,27 +98,27 @@ Not in scope yet: the WLAN data path (copy engines at 0xC800000, HTT/WMI, SMMU s
   not a crash.
 - Slow logging makes the WLAN PD miss its ~38 s grace timer: keep the hot path quiet.
 
-## 3. Files to stage on the phone (`C:\topaz\fw`)
+## 3. Files to stage on the phone (`C:\creek\fw`)
 
 - `image\` = the **whole** content of the NON-HLOS FAT from `modem_a`, including
   subdirectories (`image\modem_pr\mcfg\configs\...` is requested by the modem; the old
   extraction in `~/work/wifi/fw/image/` on the laptop has no subdirectories — re-extract):
-  `ssh s8build`, `gunzip -k ~/work/topaz/backup/modem_a.img.gz`, then `7z x` or
+  `ssh s8build`, `gunzip -k ~/work/creek/backup/modem_a.img.gz`, then `7z x` or
   `mtools`/`mcopy -s` the image (FAT16, 4 KiB sectors).
   Must contain modem.mdt, modem.b00..b29, wlanmdsp.mbn (crc32 a4fd8c71), bdwlan.*,
   modem_pr\mcfg\configs\mbn_hw.dig / mbn_sw.dig.
 - `efs\modemst1.bin`, `efs\modemst2.bin`, `efs\fsc.bin`, `efs\fsg.bin` from
-  `~/work/topaz/backup/{modemst1,modemst2,fsc,fsg}.img.gz` (gunzip).
-- Copy via the user's exFAT flash drive (`/Volumes/Образы/topaz-woa/TopazModem/fw/...`) and an
-  `install.cmd` step that does `xcopy /e /i` into `C:\topaz\fw`.
+  `~/work/creek/backup/{modemst1,modemst2,fsc,fsg}.img.gz` (gunzip).
+- Copy via the user's exFAT flash drive (`/Volumes/Образы/creek-woa/CreekModem/fw/...`) and an
+  `install.cmd` step that does `xcopy /e /i` into `C:\creek\fw`.
 
 ## 4. Build / deploy / test loop
 
-- Add `drivers/TopazModem` to `.github/workflows/build.yml` (build step, package loop,
-  artifact `TopazModem-arm64`), like the other drivers. Push to `display`, wait for CI,
-  `gh run download <id> -n TopazModem-arm64`.
+- Add `drivers/CreekModem` to `.github/workflows/build.yml` (build step, package loop,
+  artifact `CreekModem-arm64`), like the other drivers. Push to `display`, wait for CI,
+  `gh run download <id> -n CreekModem-arm64`.
 - Add `tools/deploy/install-manual.cmd` as `install.cmd`, copy to the flash drive, the user runs
-  it in Windows, reboots if needed, and brings back `C:\TopazModem.log`.
+  it in Windows, reboots if needed, and brings back `C:\CreekModem.log`.
 - Expected log milestones, in order: SCM "call available" -> PAS 0/0 -> SMP2P READY ->
   GLINK IPCRTR open -> QRTR HELLO -> pd-mapper requests -> rmtfs open/alloc ->
   tftp wlanmdsp.mbn done -> WLFW 0x45 up -> ... -> `WLAN FIRMWARE READY`.

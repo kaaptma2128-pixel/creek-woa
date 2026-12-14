@@ -1,6 +1,6 @@
 /*
- * libdrm subset for freedreno on Windows: every DRM ioctl becomes one TopazGpu escape
- * (topazgpu_escape.h) to the WDDM KMD, which implements the Linux msm driver's ioctls with the
+ * libdrm subset for freedreno on Windows: every DRM ioctl becomes one CreekGpu escape
+ * (creekgpu_escape.h) to the WDDM KMD, which implements the Linux msm driver's ioctls with the
  * same structs. "fds" are small integers handed out by fd_wddm_open() and bound to the escape
  * callback of the D3D10 UMD device (gdikmt).
  */
@@ -13,7 +13,7 @@
 #include "xf86drm.h"
 #include "sys/mman.h"
 #include "drm-uapi/msm_drm.h"
-#include "topazgpu_escape.h"
+#include "creekgpu_escape.h"
 
 #define FD_WDDM_BASE   0x7000
 #define FD_WDDM_MAX    16
@@ -80,8 +80,8 @@ fd_wddm_close(int fd)
    return 0;
 }
 
-/* TopazGpu: TOPAZ_ESCLOG=1 logs escape counts per DRM command nr once per second (busy-polling hunt) */
-extern void TopazWddmLogf(const char *fmt, ...);
+/* CreekGpu: TOPAZ_ESCLOG=1 logs escape counts per DRM command nr once per second (busy-polling hunt) */
+extern void CreekWddmLogf(const char *fmt, ...);
 static unsigned esc_count[256];
 static ULONGLONG esc_t0;
 static int esc_log = -1;
@@ -117,11 +117,11 @@ esc_stats(unsigned nr)
       for (unsigned i = 0; i < 256 && n < (int)sizeof(line) - 16; i++)
          if (esc_count[i])
             n += snprintf(line + n, sizeof(line) - n, " %02x=%u", i, esc_count[i]);
-      TopazWddmLogf("%s\n", line);
+      CreekWddmLogf("%s\n", line);
       n = snprintf(line, sizeof(line), "GEM_NEW/s by size (<=4K,16K,64K,256K,1M,4M,16M,>) x flags(wc,cohe,cached,unc):");
       for (unsigned c = 0; c < 8; c++)
          n += snprintf(line + n, sizeof(line) - n, " [%u %u %u %u]", esc_new_sz[c][0], esc_new_sz[c][1], esc_new_sz[c][2], esc_new_sz[c][3]);
-      TopazWddmLogf("%s\n", line);
+      CreekWddmLogf("%s\n", line);
       memset(esc_new_sz, 0, sizeof(esc_new_sz));
       memset(esc_count, 0, sizeof(esc_count));
       esc_t0 = now;
@@ -131,8 +131,8 @@ esc_stats(unsigned nr)
 static int
 esc(int fd, unsigned nr, void *data, unsigned size)
 {
-   struct topazgpu_escape *e;
-   /* TopazGpu: the KMD never purges BOs, so GEM_MADVISE (called on every BO-cache put/get, ~11000/s once the
+   struct creekgpu_escape *e;
+   /* CreekGpu: the KMD never purges BOs, so GEM_MADVISE (called on every BO-cache put/get, ~11000/s once the
     * ring cache worked) is answered here: retained = 1 */
    if (nr == DRM_COMMAND_BASE + DRM_MSM_GEM_MADVISE && size >= sizeof(struct drm_msm_gem_madvise)) {
       ((struct drm_msm_gem_madvise *)data)->retained = 1;
@@ -212,7 +212,7 @@ drmCommandWriteRead(int fd, unsigned long idx, void *data, unsigned long size)
 drmVersionPtr
 drmGetVersion(int fd)
 {
-   struct topazgpu_version v = {0};
+   struct creekgpu_version v = {0};
    drmVersionPtr r;
 
    if (esc(fd, TOPAZGPU_NR_VERSION, &v, sizeof(v)) != 0)
@@ -256,7 +256,7 @@ int drmOpenWithType(const char *n, const char *b, int t) { (void)n; (void)b; (vo
 void *
 mmap(void *addr, size_t length, int prot, int flags, int fd, int64_t offset)
 {
-   struct topazgpu_mmap m = { (unsigned long long)offset, length, 0 };
+   struct creekgpu_mmap m = { (unsigned long long)offset, length, 0 };
    (void)addr;
    (void)prot;
    (void)flags;
@@ -268,7 +268,7 @@ mmap(void *addr, size_t length, int prot, int flags, int fd, int64_t offset)
 int
 munmap(void *addr, size_t length)
 {
-   struct topazgpu_mmap m = { 0, length, (unsigned long long)(uintptr_t)addr };
+   struct creekgpu_mmap m = { 0, length, (unsigned long long)(uintptr_t)addr };
    /* the mapping belongs to whichever device made it: try every open one */
    for (int i = 0; i < FD_WDDM_MAX; i++) {
       if (fds[i].refs > 0 && esc(FD_WDDM_BASE + i, TOPAZGPU_NR_MUNMAP, &m, sizeof(m)) == 0)

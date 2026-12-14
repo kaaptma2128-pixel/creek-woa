@@ -1,4 +1,4 @@
-. C:\topaz\stage\lab.ps1
+. C:\creek\stage\lab.ps1
 function Init-Master([long]$m) {
   Set-Reg ($m + 0x008) 1; Set-Reg ($m + 0x008) 1; Set-Reg ($m + 0x1044) 1; Start-Sleep -Milliseconds 2
   Set-Reg ($m + 0x101C) 0xF; Set-Reg ($m + 0x500) 1

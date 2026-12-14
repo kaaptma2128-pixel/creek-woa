@@ -1,5 +1,5 @@
 @echo off
-rem Copies C:\TopazModem.log next to this script (the flash drive).
-copy /y C:\TopazModem.log "%~dp0TopazModem.log"
-echo copied to %~dp0TopazModem.log
+rem Copies C:\CreekModem.log next to this script (the flash drive).
+copy /y C:\CreekModem.log "%~dp0CreekModem.log"
+echo copied to %~dp0CreekModem.log
 pause
